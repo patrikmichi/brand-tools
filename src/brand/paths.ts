@@ -31,5 +31,11 @@ export function inside(root: string, path: string, base = root): string {
   return full;
 }
 
+// A file that is about to be written may not be a link: it would be written somewhere else.
+export function writable(path: string): string {
+  if (linked(path)) throw new BrandError(`${path} is a link: remove it, nothing is written through links`);
+  return path;
+}
+
 // For output: forward slashes on every system.
 export const shown = (root: string, file: string) => (contains(root, file) ? relative(root, file) || "." : file).split(sep).join("/");

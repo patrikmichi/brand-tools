@@ -1,7 +1,7 @@
 // The stages of vault/: a new note, moving between stages with links kept, and a list of what waits.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, posix } from "node:path";
-import { inside, shown } from "../brand/paths.ts";
+import { inside, shown, writable } from "../brand/paths.ts";
 import { BrandError } from "../brand/problem.ts";
 import { parseNote } from "../brand/yaml.ts";
 import { vaultFiles } from "../check/vault.ts";
@@ -60,6 +60,8 @@ export function moveNote(root: string, file: string, stage: string): { from: str
   if (existsSync(inside(root, to))) throw new BrandError(`${to} is there already: rename one of the two`);
   const changed: string[] = [];
   const notes = vaultFiles(root).map((f) => f.path).filter((p) => extname(p) === ".md");
+  // Every note is looked at before anything moves, so that a link leading out stops the move as a whole.
+  for (const note of notes) writable(inside(root, note));
   mkdirSync(dirname(inside(root, to)), { recursive: true });
   renameSync(inside(root, from), inside(root, to));
   for (const before of notes) {

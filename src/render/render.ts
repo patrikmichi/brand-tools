@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { writable } from "../brand/paths.ts";
 import { BrandError } from "../brand/problem.ts";
 import { loadFormats, loadLook } from "../brand/repo.ts";
 import type { Size } from "../schemas/formats.ts";
@@ -55,7 +56,7 @@ export async function renderPosts(root: string, list: Post[], { out, base = join
         await page.waitForFunction("window.drawn !== undefined", { timeout: 30_000 });
         const left = (await page.evaluate("window.drawn")) as string[];
         if (left.length) cut.push(`${job.post}, slide ${job.slide} (${width}×${height}): shorten "${left[0]}"`);
-        else await page.screenshot({ path: job.file as `${string}.png` });
+        else await page.screenshot({ path: writable(job.file) as `${string}.png` });
       } finally {
         await page.close();
       }

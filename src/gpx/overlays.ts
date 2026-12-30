@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { writable } from "../brand/paths.ts";
 import { BrandError } from "../brand/problem.ts";
 import type { Look } from "../brand/repo.ts";
 import { launch, openPage } from "../render/browser.ts";
@@ -64,7 +65,7 @@ export async function overlays(spots: Spot[], options: OverlayOptions): Promise<
       writeFileSync(source, `${PAGE}<body>${markup}${SHOW}`);
       const page = await openPage(browser, size.width, size.height);
       const shot = async (file: string) => {
-        await page.screenshot({ path: file as `${string}.png`, omitBackground: true });
+        await page.screenshot({ path: writable(file) as `${string}.png`, omitBackground: true });
         files.push(file);
       };
       await page.goto(pathToFileURL(source).href, { waitUntil: "load" });

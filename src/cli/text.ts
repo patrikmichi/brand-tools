@@ -39,7 +39,7 @@ export const draft: Command = {
     const { review: found } = review(root, path);
     for (const problem of found.problems) warn(`problem: ${format(problem)}`);
     for (const note of found.notes) print(`note: ${format(note)}`);
-    print(Object.entries(found.tags).map(([k, v]) => `${k}: ${v ?? "-"}`).join(", "));
+    print((["topic", "hook", "cta", "format", "length"] as const).map((k) => `${k}: ${found.tags[k] ?? "-"}`).join(", "));
     print(found.problems.length ? `${found.problems.length} problems` : "no problems");
     return found.problems.length ? 1 : 0;
   },

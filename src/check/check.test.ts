@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, symlinkSync } from "node:fs";
+import { readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
@@ -30,8 +30,7 @@ for (const broken of parse(readFileSync(join(FIXTURES, "broken", "broken.yaml"),
 
 test("a file that is a link out of the brand is not read", { skip: process.platform === "win32" }, () => {
   const root = sampleBrand(), outside = sampleBrand(join(temporary(), "other"));
-  change(root, "brand.yaml", "format: 1", "format: 1");
-  execFileSync(process.execPath, ["-e", "require('node:fs').rmSync(process.argv[1])", join(root, "strategy", "topics.yaml")]);
+  rmSync(join(root, "strategy", "topics.yaml"));
   symlinkSync(join(outside, "strategy", "topics.yaml"), join(root, "strategy", "topics.yaml"));
   assert.ok(checkBrand(root).problems.some((p) => p.message.includes("leads outside")));
 });

@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
+import { writable } from "../brand/paths.ts";
 import { BrandError, type Problem } from "../brand/problem.ts";
 import { loadContent } from "../brand/repo.ts";
 import { loadYaml } from "../brand/yaml.ts";
@@ -14,10 +15,12 @@ export interface Review {
   problems: Problem[];
   notes: Problem[];
   // Length and format are computed, the rest the writer gives.
-  tags: { topic: string | null; hook: string | null; cta: string | null; format: string; length: number };
+  tags: { topic?: string; hook?: string; cta?: string; format: string; length: number };
 }
 
-export const tags = (draft: Draft): Review["tags"] => ({ topic: draft.topic ?? null, hook: draft.hook ?? null, cta: draft.cta ?? null, format: draft.format, length: countWords(draft.caption).length });
+export const tags = ({ topic, hook, cta, format, caption }: Draft): Review["tags"] => ({
+  ...(topic ? { topic } : {}), ...(hook ? { hook } : {}), ...(cta ? { cta } : {}), format, length: countWords(caption).length,
+});
 
 export function review(root: string, file: string) {
   const rules = loadContent(root), parsed = loadYaml(root, file, draftSchema);
@@ -41,7 +44,7 @@ export async function produce(root: string, file: string, out: string): Promise<
   mkdirSync(out, { recursive: true });
   const files: string[] = [];
   const write = (name: string, text: string) => {
-    writeFileSync(join(out, name), text);
+    writeFileSync(writable(join(out, name)), text);
     files.push(join(out, name));
   };
   write("caption.txt", `${draft.caption.trim()}${draft.hashtags?.length ? `\n\n${draft.hashtags.map((h) => `#${h.replace(/^#/, "")}`).join(" ")}` : ""}\n`);

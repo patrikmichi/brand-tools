@@ -20,12 +20,25 @@ brand check            # in a brand repository
 | `brand preview [--out page.html] [--root folder]` | one self-contained page with samples, type and colors |
 | `brand news [--days 2] [--top 15]` | what the sources of `systems/news.yaml` report, one entry per story |
 | `brand gpx <file> [--wind deg] [--frames n]` | length, ascent, climbs, and profile, map and climb on a transparent ground |
+| `brand doctor [folder]` | Node.js, git, Chrome, fonts, the hub, Resolve and After Effects, each with how to fix it |
+| `brand upload <plan.json>` | files to the addresses of a plan, with continuation ([format](docs/upload-plan.md)) |
+| `brand mcp [--root folder]` | the same functions as MCP tools over stdio |
 
 Chrome is found where each system installs it; `CHROME` names another one. Fonts that have no files in the brand come from Google Fonts or the `css` address of the kit and are kept in the cache folder of the system (`BRAND_CACHE`).
 
 Rules of layout and motion: [docs/layout-rules.md](docs/layout-rules.md).
 
 The format of a brand repository: [docs/brand-repository.md](docs/brand-repository.md). A sample is in `fixtures/sample`.
+
+## MCP
+
+In a brand repository, `.mcp.json` starts the server like this:
+
+```json
+{ "mcpServers": { "brand": { "command": "npx", "args": ["-y", "@patrikmichi/brand-tools", "mcp"] } } }
+```
+
+With `--root <folder>` it serves every brand repository directly in that folder, and each tool takes `brand`. Tools: `plan`, `brief`, `draft`, `check`, `news` (read only), `render`, `gpx`. Paths are those of the brand; a path or link that leads outside it is refused.
 
 ## Development
 
