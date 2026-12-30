@@ -1,17 +1,28 @@
 // Checks visuals/: formats, sample posts, the rules of brushed lines and the sample speech of the reels.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { inside } from "../brand/paths.ts";
 import type { Problem } from "../brand/problem.ts";
 import { FILES, loadFormats } from "../brand/repo.ts";
 import { loadYaml } from "../brand/yaml.ts";
+import { templateFiles } from "../render/own.ts";
 import { postsSchema, reelsSchema } from "../schemas/samples.ts";
+import { commonProblems, fieldProblems } from "../schemas/slides.ts";
 import { countWords } from "./draft.ts";
 import { weak } from "./words.ts";
+
+// What is wrong with a slide. A brand's template may take a built-in name over with fields of its own; its code is not
+// run here, so a name that stands quoted in that code is left to `brand render`.
+export function slideChecker(root: string): (slide: Record<string, unknown>) => string[] {
+  const code = templateFiles(root).filter((f) => !f.endsWith(".css")).map((f) => readFileSync(join(root, f), "utf8")).join("");
+  const taken = (name: string) => ['"', "'", "`"].some((quote) => code.includes(`${quote}${name}${quote}`));
+  return (slide) => [...commonProblems(slide), ...(taken(String(slide.template)) ? [] : fieldProblems(slide))];
+}
 
 function posts(root: string): Problem[] {
   const formats = loadFormats(root);
   if (!existsSync(inside(root, FILES.samples))) return [{ file: FILES.samples, line: 1, message: "is missing" }];
-  const samples = loadYaml(root, FILES.samples, postsSchema), problems: Problem[] = [];
+  const samples = loadYaml(root, FILES.samples, postsSchema), problems: Problem[] = [], wrong = slideChecker(root);
   let slides = 0, brushed = 0;
   samples.data.forEach((post, i) => {
     if (!formats[post.format]) problems.push(samples.problem([i, "format"], `${post.format} is no format of formats.yaml: ${Object.keys(formats).join(", ")}`));
@@ -19,7 +30,10 @@ function posts(root: string): Problem[] {
       const lines = JSON.stringify(slide).match(/~[^~"]+~/g)?.length ?? 0;
       slides++;
       // In YAML a comma ends an unquoted text inside braces and the rest becomes an empty field.
-      for (const [key, value] of Object.entries(slide)) if (value === null) problems.push(samples.problem([i, "slides", n], `put the text before "${key}" in quotes, it has a comma`));
+      const empty = Object.entries(slide).filter(([, value]) => value === null);
+      for (const [key] of empty) problems.push(samples.problem([i, "slides", n], `put the text before "${key}" in quotes, it has a comma`));
+      // With a text cut off at a comma the other fields say nothing yet.
+      if (!empty.length) for (const message of wrong(slide)) problems.push(samples.problem([i, "slides", n], message));
       if (lines) brushed++;
       if (lines > 1) problems.push(samples.problem([i, "slides", n], "two brushed lines on one slide, one is the most"));
     });

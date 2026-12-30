@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, dirname, extname, join } from "node:path";
 import { contrast, mix } from "../check/color.ts";
 import { undecided } from "../check/kit.ts";
-import { inside } from "../brand/paths.ts";
+import { inside, writable } from "../brand/paths.ts";
+import { BrandError } from "../brand/problem.ts";
 import { FILES, loadFormats, loadLook, type Look as Brand } from "../brand/repo.ts";
 import { loadYaml } from "../brand/yaml.ts";
 import type { TypeSpec } from "../schemas/kit.ts";
@@ -29,7 +30,7 @@ function swatches(colors: Brand["colors"], ground: string): string {
     const solid = hex.slice(0, 7);
     const ink = contrast(solid, "#FFFFFF") >= contrast(solid, "#111111") ? "#FFFFFF" : "#111111";
     const veil = hex.length > 7;
-    return `<li style="background:${veil ? ground : hex};color:${veil ? (contrast(ground, "#FFFFFF") > 4 ? "#FFFFFF" : "#111111") : ink}">${veil ? `<i style="background:${hex}"></i>` : ""}<b>${esc(name)}</b><code>${hex}</code></li>`;
+    return `<li style="background:${esc(veil ? ground : hex)};color:${veil ? (contrast(ground, "#FFFFFF") > 4 ? "#FFFFFF" : "#111111") : ink}">${veil ? `<i style="background:${esc(hex)}"></i>` : ""}<b>${esc(name)}</b><code>${esc(hex)}</code></li>`;
   }).join("");
 }
 
@@ -104,6 +105,7 @@ ${pictures}${brand.signature ? `<section class="band"><div class="wrap"><h2>Sign
 }
 
 export async function buildPreview(roots: string[], out: string): Promise<string> {
+  if (!roots.length) throw new BrandError("there is no brand to show: point --root at the folder that holds the brand repositories, each with its brand.yaml");
   const faces = new Map<string, string>(), views: Awaited<ReturnType<typeof brandView>>[] = [];
   for (const root of roots) views.push(await brandView(root, faces));
   const js = await bundle(new URL("./client", import.meta.url));
@@ -117,6 +119,6 @@ ${views.map((v) => v.html).join("\n")}
 <script type="module">${js}</script></body></html>
 `;
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, page);
+  writeFileSync(writable(out), page);
   return `${out}: ${roots.map((r) => basename(r)).join(", ")}, ${Math.round(page.length / 1024)} KB`;
 }

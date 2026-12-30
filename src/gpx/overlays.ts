@@ -57,6 +57,11 @@ export async function overlays(spots: Spot[], options: OverlayOptions): Promise<
   const { out, size, colors, frames = 0 } = options;
   if (!Number.isInteger(frames) || frames < 0 || frames > 600) throw new BrandError("frames is a whole number from 0 to 600");
   const drawings = shapes(spots, size, colors, options), work = mkdtempSync(join(tmpdir(), "brand-overlay-")), files: string[] = [];
+  // Looked at before anything is written: a folder of frames that is a link would lead the pictures elsewhere.
+  for (const name of Object.keys(drawings)) {
+    writable(join(out, `${name}.png`));
+    if (frames) writable(join(out, name));
+  }
   mkdirSync(out, { recursive: true });
   const browser = await launch();
   try {

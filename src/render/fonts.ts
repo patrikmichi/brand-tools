@@ -69,7 +69,7 @@ async function family(name: string, weights: number[], spec: FontSource | undefi
     const slanted = /font-style:\s*italic/.test(block);
     if (!url || (!spec?.slants && slanted !== Boolean(spec?.italic))) continue;
     const data = (await download(url.startsWith("//") ? `https:${url}` : url)).toString("base64");
-    const range = block.match(/unicode-range:[^;}]+/)?.[0];
+    const range = block.match(/unicode-range:[\sU0-9A-Fa-f?+,-]+(?=[;}])/)?.[0];
     blocks.push(`@font-face{font-family:"${shown}";font-weight:${weight};${spec?.slants && slanted ? "font-style:italic;" : ""}${range ? `${range};` : ""}src:url(data:font/woff2;base64,${data}) format("woff2");font-display:swap}`);
   }
   if (!blocks.length) throw new BrandError(`${address} has no font files`);
@@ -80,12 +80,26 @@ async function family(name: string, weights: number[], spec: FontSource | undefi
 const roles = (look: Look): (TypeSpec | null)[] => [look.type.heading, look.type.body, look.type.accent];
 
 // The names the families of a kit have in the page. One family can serve two roles, so it is loaded once with the weights of both.
+// A page can show several brands: where one has other files under a name already taken, its family gets a name of its own.
 export async function fonts(root: string, look: Look, faces: Map<string, string>): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
+  const names = new Map<string, string>(), own = new Map<string, string>();
   for (const type of roles(look)) {
     if (!type?.family || names.has(type.family)) continue;
     const weights = roles(look).flatMap((t) => (t?.family === type.family ? t.weights : []));
-    names.set(type.family, await family(type.family, weights, look.fonts[type.family], root, faces));
+    names.set(type.family, await family(type.family, weights, look.fonts[type.family], root, own));
+  }
+  // The styles of this brand, gathered by the family name they give.
+  const blocks = new Map<string, string>(), given = new Map(names);
+  for (const css of own.values()) {
+    const shown = css.match(/font-family:"([^"]+)"/)?.[1] as string;
+    blocks.set(shown, (blocks.get(shown) ?? "") + css);
+  }
+  for (const [shown, css] of blocks) {
+    const under = (alias: string) => css.replaceAll(`font-family:"${shown}"`, `font-family:"${alias}"`);
+    let alias = shown;
+    for (let n = 2; faces.has(alias) && faces.get(alias) !== under(alias); n++) alias = `${shown} ${n}`;
+    faces.set(alias, under(alias));
+    for (const [wanted, name] of given) if (name === shown) names.set(wanted, alias);
   }
   return names;
 }
