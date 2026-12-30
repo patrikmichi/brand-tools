@@ -7,9 +7,10 @@ import { plan } from "./plan.ts";
 import { preview } from "./preview.ts";
 import { render } from "./render.ts";
 import { brief, draft } from "./text.ts";
+import { gpx, news } from "./systems.ts";
 import { vault } from "./vault.ts";
 
-const commands: Record<string, Command> = { check, plan, brief, draft, vault, render, preview };
+const commands: Record<string, Command> = { check, plan, brief, draft, vault, render, preview, news, gpx };
 
 const version = (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version;
 const help = () => ["usage: brand <command>", "", ...Object.values(commands).map((c) => `  ${c.usage.padEnd(52)} ${c.does}`)].join("\n");

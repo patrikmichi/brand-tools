@@ -18,6 +18,8 @@ brand check            # in a brand repository
 | `brand vault new \| move \| list` | notes: add, move between stages with links kept, what waits |
 | `brand render [posts.yaml \| draft.yaml] [--out folder]` | pictures in the size of their format; for a draft also caption and script |
 | `brand preview [--out page.html] [--root folder]` | one self-contained page with samples, type and colors |
+| `brand news [--days 2] [--top 15]` | what the sources of `systems/news.yaml` report, one entry per story |
+| `brand gpx <file> [--wind deg] [--frames n]` | length, ascent, climbs, and profile, map and climb on a transparent ground |
 
 Chrome is found where each system installs it; `CHROME` names another one. Fonts that have no files in the brand come from Google Fonts or the `css` address of the kit and are kept in the cache folder of the system (`BRAND_CACHE`).
 

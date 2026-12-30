@@ -40,7 +40,7 @@ A value that was not reported is `null`.
 
 ## Posts
 
-A post is a list of slides; each names a `template` and brings its texts. Shared templates: `hook`, `point`, `compare`, `checklist`, `statement`, `news`, `offer`, `question`, `cta`, `card`, `overlap`, `pair`, `spread`, `quote`, `stat`. In a title `*words*` are the key words and `~words~` get a brushed line. `tone` is `dark`, `pale` or `accent`; `photo` is looked for beside the posts file, then in `design/`; `series` picks a color of `colors.series`.
+A post is a list of slides; each names a `template` and brings its texts. Shared templates: `hook`, `point`, `compare`, `checklist`, `statement`, `news`, `offer`, `question`, `cta`, `card`, `overlap`, `pair`, `spread`, `quote`, `stat`, and for routes and races `cover`, `ratings`, `times`, `map`, `climb` (with `gpx` naming a file, or points). The colors `support.route`, `route_edge`, `climb` and `climb_edge` of the kit draw them. In a title `*words*` are the key words and `~words~` get a brushed line. `tone` is `dark`, `pale` or `accent`; `photo` is looked for beside the posts file, then in `design/`; `series` picks a color of `colors.series`.
 
 A picture is exactly the size of its format. Text that does not fit is made smaller; when it still does not fit, nothing is written for that slide and the command fails.
 

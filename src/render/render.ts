@@ -8,12 +8,13 @@ import { loadFormats, loadLook } from "../brand/repo.ts";
 import type { Size } from "../schemas/formats.ts";
 import type { Post } from "../schemas/samples.ts";
 import { launch, openPage } from "./browser.ts";
+import { routeTemplates } from "../gpx/templates.ts";
 import { bundle } from "./bundle.ts";
 import { fonts } from "./fonts.ts";
 import { ownTemplates, type Templates } from "./own.ts";
 import { posts } from "./templates.ts";
 
-export const BUILT_IN: { templates: Templates[]; css: URL[] } = { templates: [], css: [new URL("./post.css", import.meta.url)] };
+export const BUILT_IN: { templates: Templates[]; css: URL[] } = { templates: [routeTemplates], css: [new URL("./post.css", import.meta.url), new URL("../gpx/route.css", import.meta.url)] };
 
 export interface Picture extends Size { file: string; post: string; slide: number }
 export interface RenderOptions { out: string; base?: string }
