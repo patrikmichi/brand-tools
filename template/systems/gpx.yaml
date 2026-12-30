@@ -1,0 +1,3 @@
+# How routes are drawn. Both are optional.
+# wind: where the wind usually comes from, in degrees
+# profile_height: the least height of a route profile in meters, so that flat stays flat

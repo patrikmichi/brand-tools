@@ -1,0 +1,3 @@
+# Public accounts the brand watches to learn what works, one line each, such as:
+#   - { network: instagram, account: their-account, note: why they are interesting }
+watched: []

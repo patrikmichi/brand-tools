@@ -1,0 +1,4 @@
+# Where the brand's news come from, one line each. kind is feed, hackernews, github or papers, such as:
+#   - { name: a source, kind: feed, url: "https://example.org/feed.xml" }
+# first: true marks a maker speaking for itself; only: [word] keeps titles with that word.
+sources: []

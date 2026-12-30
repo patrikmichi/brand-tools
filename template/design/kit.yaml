@@ -1,0 +1,38 @@
+# The look of the brand, used by posts, videos and the preview page. null means not decided yet.
+# Paths count from this folder. design.md explains the values.
+claim: null
+source: not written yet, say where these values come from
+# Color codes such as "0A1B2C" after a number sign, in capital letters.
+colors:
+  background: null
+  text: null
+  muted: null
+  accent: null
+  # Text that stands on the accent color
+  on_accent: null
+  dark: { background: null, text: null, accent: null }
+type:
+  heading: { family: null, weights: [], case: sentence }
+  body: { family: null, weights: [], case: sentence }
+  accent: null
+  # Where to get the fonts, for someone who sets up a computer
+  install: null
+# Font files of the brand, by family and weight. Without files a family is fetched from Google Fonts.
+fonts: {}
+logo:
+  # SVG files in logos/
+  on_light: null
+  on_dark: null
+  wordmark: %nameYaml%
+  rules: null
+signature: null
+imagery: null
+ornament: null
+content: null
+captions: { font: null, key: null, color: null, highlight: null, background: null }
+motion: { feel: null, avoid: [] }
+look: { grade: null, lut: null }
+voice: { presenter: null, ai_voice: null, tone: null }
+avoid: []
+# The picture behind cards and video titles. field: mesh, water, window, sun, ascii or wind.
+scene: { field: mesh, enter: rise, grain: 0, corner: 0 }

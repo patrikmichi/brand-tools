@@ -6,7 +6,7 @@ import { BrandError, type Problem } from "../brand/problem.ts";
 import { FILES, loadKit } from "../brand/repo.ts";
 import { loadText, type Parsed, type Path } from "../brand/yaml.ts";
 import type { Kit } from "../schemas/kit.ts";
-import { contrast } from "./color.ts";
+import { contrast, opacity } from "./color.ts";
 
 const code = /^#([0-9A-F]{6}|[0-9A-F]{8})$/;
 
@@ -36,15 +36,15 @@ function files(root: string, kit: Parsed<Kit>): Problem[] {
   return problems;
 }
 
-function colors(kit: Parsed<Kit>): Problem[] {
-  const problems: Problem[] = [];
+function colors(kit: Parsed<Kit>): { problems: Problem[]; open: string[] } {
+  const problems: Problem[] = [], unmeasured = new Set<string>();
   const walk = (value: unknown, path: Path) => {
     if (typeof value === "string" && value.startsWith("#") && !code.test(value)) problems.push(kit.problem(path, `${path.join(".")} is ${value}, not a code like #0A1B2C`));
     else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v, [...path, Array.isArray(value) ? Number(k) : k]);
   };
   walk(kit.data.colors, ["colors"]);
   walk(kit.data.captions, ["captions"]);
-  if (problems.length) return problems;
+  if (problems.length) return { problems, open: [] };
   const c = kit.data.colors, captions = kit.data.captions;
   const pairs: [string, Path, string | null, string | null, number][] = [
     ["text on background", ["colors", "text"], c.text, c.background, 4.5],
@@ -53,8 +53,13 @@ function colors(kit: Parsed<Kit>): Problem[] {
     ["captions on their background", ["captions", "color"], captions.color, captions.background, 4.5],
     ["caption highlight on its background", ["captions", "highlight"], captions.highlight, captions.background, 4.5],
   ];
-  for (const [name, path, a, b, least] of pairs) if (a && b && contrast(a, b) < least) problems.push(kit.problem(path, `${name} has a contrast of ${contrast(a, b).toFixed(1)}, ${least} is needed`));
-  return problems;
+  for (const [name, path, a, b, least] of pairs) {
+    if (!a || !b) continue;
+    // What a translucent ground shows depends on what lies behind it, such as footage, so no ratio holds.
+    if (opacity(b) < 1) unmeasured.add(`${FILES.kit}: the contrast of ${name} depends on what lies behind it, because the ${path[0] === "captions" ? "captions.background" : "ground"} is translucent: look at it`);
+    else if (contrast(a, b) < least) problems.push(kit.problem(path, `${name} has a contrast of ${contrast(a, b).toFixed(1)}, ${least} is needed`));
+  }
+  return { problems, open: [...unmeasured] };
 }
 
 const codes = (value: unknown): string[] => typeof value === "string" ? [value.toUpperCase()] : value && typeof value === "object" ? Object.values(value).flatMap(codes) : [];
@@ -77,5 +82,6 @@ function design(root: string, kit: Kit): Problem[] {
 
 export function checkKit(root: string): { problems: Problem[]; open: string[] } {
   const kit = loadKit(root);
-  return { problems: [...files(root, kit), ...colors(kit), ...design(root, kit.data)], open: undecided(kit.data).map((p) => `${FILES.kit}: ${p}`) };
+  const measured = colors(kit);
+  return { problems: [...files(root, kit), ...measured.problems, ...design(root, kit.data)], open: [...undecided(kit.data).map((p) => `${FILES.kit}: ${p}`), ...measured.open] };
 }

@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { parseYaml } from "../brand/yaml.ts";
 import { findBrand } from "../brand/repo.ts";
 import { doctor as examine } from "../doctor/doctor.ts";
+import { APPS, serveApp } from "../mcp/app.ts";
 import { serve } from "../mcp/server.ts";
 import { locator } from "../upload/locate.ts";
 import { planSchema } from "../upload/plan.ts";
@@ -11,10 +12,15 @@ import { upload as send } from "../upload/upload.ts";
 import { brandRoot, print, UsageError, warn, type Command } from "./command.ts";
 
 export const mcp: Command = {
-  usage: "mcp [--root folder]",
+  usage: "mcp [--root folder | --app name]",
   does: "the same functions as MCP tools over stdio",
   async run(args) {
-    const { values } = parseArgs({ args, options: { root: { type: "string" }, brand: { type: "string" } } });
+    const { values } = parseArgs({ args, options: { root: { type: "string" }, brand: { type: "string" }, app: { type: "string" } } });
+    if (values.app !== undefined) {
+      const app = APPS.find((a) => a === values.app);
+      if (!app) throw new UsageError(`the apps are ${APPS.join(", ")}`);
+      return serveApp(app);
+    }
     const server = serve(values.root ? { root: resolve(values.root) } : { brand: brandRoot(values.brand) });
     // The command lasts as long as the client keeps its end open.
     await new Promise<void>((done) => process.stdin.once("end", done));

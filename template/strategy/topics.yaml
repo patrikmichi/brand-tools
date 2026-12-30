@@ -1,0 +1,3 @@
+# 10 to 20 topics the brand writes about, each with the words people search for, one line each:
+#   - { name: a topic, search: [what people type, another way to say it] }
+topics: []

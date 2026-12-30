@@ -1,0 +1,28 @@
+# Runs `brand check` on every change.
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # A template repository is not filled in, so there is nothing to check there.
+    if: ${{ !github.event.repository.is_template }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: brand check
+        run: |
+          version=$(node -p "require('./.brand-tools.json').version")
+          npx -y "%package%@$version" check

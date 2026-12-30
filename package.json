@@ -1,7 +1,16 @@
 {
   "name": "@patrikmichi/brand-tools",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Checks, renders and plans the content of a brand repository, as a command and a local MCP server.",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://github.com/patrikmichi/brand-tools#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/patrikmichi/brand-tools.git"
+  },
+  "bugs": {
+    "url": "https://github.com/patrikmichi/brand-tools/issues"
+  },
   "type": "module",
   "bin": {
     "brand": "dist/cli/main.js"
@@ -9,7 +18,8 @@
   "files": [
     "dist",
     "docs",
-    "skills"
+    "skills",
+    "template"
   ],
   "engines": {
     "node": ">=24"
@@ -21,7 +31,7 @@
     "build": "node scripts/build.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
-    "check": "npm run typecheck && npm test && npm run build",
+    "check": "npm run typecheck && npm test && npm run build && node scripts/check-pack.ts",
     "prepack": "npm run build"
   },
   "dependencies": {

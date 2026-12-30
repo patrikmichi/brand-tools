@@ -1,0 +1,75 @@
+# Once a week, opens a pull request for a new version of the tools with its shared skills.
+# Turn on Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+name: update tools
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: update-tools
+
+jobs:
+  update:
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Bring the newest version
+        id: tools
+        run: |
+          current=$(node -p "require('./.brand-tools.json').version")
+          latest=$(npm view %package% version)
+          if [ "$current" = "$latest" ]; then echo "up to date: $current"; exit 0; fi
+          npx -y "%package%@$latest" update
+          npx -y "%package%@$latest" check > "$RUNNER_TEMP/check.txt" 2>&1 && result=passes || result=fails
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      # A pull request opened with GITHUB_TOKEN starts no other workflow, so the result of the check is written into it.
+      - name: Open the pull request
+        if: steps.tools.outputs.version
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.tools.outputs.version }}
+          RESULT: ${{ steps.tools.outputs.result }}
+        run: |
+          branch="brand-tools-$VERSION"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          remote() { git -c core.hooksPath=/dev/null -c "http.$GITHUB_SERVER_URL/.extraheader=$auth" "$@"; }
+          cat > "$RUNNER_TEMP/pulls.mjs" <<'JS'
+          const { TOKEN, VERSION, RESULT, GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME } = process.env;
+          const head = `brand-tools-${VERSION}`, pulls = `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls`;
+          const ask = async (url, init) => {
+            const response = await fetch(url, { ...init, headers: { authorization: `Bearer ${TOKEN}`, accept: "application/vnd.github+json" } });
+            if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+            return response.json();
+          };
+          if (process.argv[2] === "count") console.log((await ask(`${pulls}?state=all&head=${GITHUB_REPOSITORY.split("/")[0]}:${head}&base=${GITHUB_REF_NAME}`)).length);
+          else await ask(pulls, { method: "POST", body: JSON.stringify({ title: `chore: brand-tools ${VERSION}`, head, base: GITHUB_REF_NAME, body: `Version ${VERSION} of the tools and its shared skills. \`brand check\` ${RESULT} with it.` }) });
+          JS
+          # A pull request that was closed stays closed: the next one comes with the next version.
+          found=$(node "$RUNNER_TEMP/pulls.mjs" count)
+          if [ "$found" != 0 ]; then echo "$branch has had its pull request"; exit 0; fi
+          if remote ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+            # The branch is there when opening its pull request failed. The result has to be of the commit that is in it.
+            remote fetch --quiet origin "$branch"
+            git -c core.hooksPath=/dev/null worktree add --quiet --detach "$RUNNER_TEMP/branch" FETCH_HEAD
+            (cd "$RUNNER_TEMP/branch" && env -u TOKEN npx -y "%package%@$VERSION" check > "$RUNNER_TEMP/check.txt" 2>&1) && RESULT=passes || RESULT=fails
+            export RESULT
+          else
+            git switch -c "$branch"
+            git add -A -- .brand-tools.json .mcp.json .codex .agents .claude
+            git -c core.hooksPath=/dev/null -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore: brand-tools $VERSION"
+            remote push origin "$branch"
+          fi
+          node "$RUNNER_TEMP/pulls.mjs" open

@@ -10,7 +10,7 @@ No data of a real brand in any file or commit: no names, texts, strategies, colo
 
 ```bash
 npm ci
-npm run check      # types, tests, build
+npm run check      # types, tests, build, contents of the package
 ```
 
 - Source runs without a build: relative imports end in `.ts`, syntax stays erasable. `scripts/build.ts` compiles to `dist/` and copies the styles.
@@ -22,4 +22,4 @@ npm run check      # types, tests, build
 
 ## Layout
 
-`src/brand` loading, `src/schemas` file formats, `src/check`, `src/render`, `src/preview`, `src/plan`, `src/text`, `src/vault`, `src/news`, `src/gpx`, `src/mcp`, `src/upload`, `src/doctor`, `src/update` (the shared skills in a brand repository), `src/cli`. Shared skills: `skills/`. Formats: `docs/brand-repository.md`, `docs/upload-plan.md`.
+`src/brand` loading, `src/schemas` file formats, `src/check`, `src/render`, `src/preview`, `src/plan`, `src/text`, `src/vault`, `src/news`, `src/gpx`, `src/mcp`, `src/upload`, `src/doctor`, `src/update` (the shared skills in a brand repository), `src/new` and `template/` (a new brand), `src/cli`. Shared skills: `skills/`. Formats: `docs/brand-repository.md`, `docs/upload-plan.md`.

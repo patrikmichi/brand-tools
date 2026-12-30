@@ -66,16 +66,25 @@ async function piece(handle: FileHandle, offset: number, length: number, wanted:
   return buffer;
 }
 
+// The signed headers as fetch combines them: a name written in two spellings keeps both values. The length is that of
+// the checked bytes, so one that the plan names differently is refused and never sent.
+function signed(headers: Record<string, string> | undefined, length: number, name: string): Headers {
+  const sent = new Headers();
+  for (const [key, value] of Object.entries(headers ?? {})) {
+    if (key.toLowerCase() !== "content-length") sent.append(key, value);
+    else if (value.trim() !== String(length)) throw new BrandError(`${name}: the plan says content-length ${value} and ${length} bytes are sent: ask the hub for new addresses`);
+  }
+  return sent;
+}
+
 // One request, tried again when the network or the server fails. An address that is refused is not tried again.
-async function send(url: string, method: "PUT" | "POST", body: Buffer | string | (() => AsyncIterable<Buffer>), headers: Record<string, string> | undefined, name: string): Promise<Response> {
-  // One spelling of each name, so that a header is never sent twice.
-  const signed = headers && Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]));
+async function send(url: string, method: "PUT" | "POST", body: Buffer | string | (() => AsyncIterable<Buffer>), headers: Headers, name: string): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     let failure: string;
     try {
       // A stream is read anew for every attempt.
       const content = typeof body === "function" ? { body: body() as unknown as BodyInit, duplex: "half" } : { body: body as BodyInit };
-      const response = await fetch(url, { method, ...content, redirect: "error", ...(signed ? { headers: signed } : {}), signal: AbortSignal.timeout(14 * 60_000) });
+      const response = await fetch(url, { method, ...content, redirect: "error", headers, signal: AbortSignal.timeout(14 * 60_000) });
       if (response.ok) return response;
       const said = (await response.text()).slice(0, 200);
       if (response.status === 403) throw new BrandError(`${name}: the address was refused (403). It is valid for 15 minutes: ask the hub for new addresses and run the upload again. ${said}`);
@@ -101,7 +110,8 @@ async function parts(entry: MultipartFile, file: string, digests: string[], know
       if (known.etags[part.number]) continue;
       const offset = (part.number - 1) * entry.part_size;
       const buffer = await piece(handle, offset, Math.min(entry.part_size, entry.size - offset), digests[part.number - 1], entry.path);
-      const response = await send(part.url, "PUT", buffer, part.headers, `${entry.path}, part ${part.number}`);
+      const name = `${entry.path}, part ${part.number}`;
+      const response = await send(part.url, "PUT", buffer, signed(part.headers, buffer.length, name), name);
       const etag = response.headers.get("etag");
       if (!etag) throw new BrandError(`${entry.path}: the storage gave no ETag for part ${part.number}`);
       known.etags[part.number] = etag;
@@ -115,7 +125,8 @@ async function parts(entry: MultipartFile, file: string, digests: string[], know
   if (missing.length) throw new BrandError(`${entry.path}: the plan has no address for part ${missing.join(", ")}: ask the hub for it`);
   if (!entry.complete) return;
   const body = `<CompleteMultipartUpload>${Array.from({ length: count }, (_, i) => `<Part><PartNumber>${i + 1}</PartNumber><ETag>${escape(known.etags[i + 1] as string)}</ETag></Part>`).join("")}</CompleteMultipartUpload>`;
-  const answer = await (await send(entry.complete.url, "POST", body, entry.complete.headers, `${entry.path}, completion`)).text();
+  const name = `${entry.path}, completion`;
+  const answer = await (await send(entry.complete.url, "POST", body, signed(entry.complete.headers, Buffer.byteLength(body), name), name)).text();
   // This call answers 200 also when it fails.
   if (answer.includes("<Error>")) throw new BrandError(`${entry.path}: the upload could not be completed: ${answer.slice(0, 200)}`);
 }
@@ -130,6 +141,11 @@ export async function upload(plan: UploadPlan, stateFile: string, locate: (path:
     if (isMultipart(entry) && Math.ceil(entry.size / entry.part_size) > 10_000) throw new BrandError(`${entry.path}: a part_size of ${entry.part_size} makes more than 10,000 parts: ask the hub for larger ones`);
     const { size } = statSync(file);
     if (size !== entry.size) throw new BrandError(`${entry.path} has ${size} bytes and the plan says ${entry.size}: ask the hub for new addresses for this file`);
+    // A wrong length of any address stops the run before the first byte leaves. The length of a completion is that of a
+    // body made from what the storage answers, so a plan cannot name it.
+    if (isMultipart(entry) && Object.keys(entry.complete?.headers ?? {}).some((key) => key.toLowerCase() === "content-length")) throw new BrandError(`${entry.path}: the completion may not name a content-length: ask the hub for new addresses`);
+    if (!isMultipart(entry)) signed(entry.headers, size, entry.path);
+    else for (const part of entry.parts) if (part.number <= Math.ceil(size / entry.part_size)) signed(part.headers, Math.min(entry.part_size, size - (part.number - 1) * entry.part_size), `${entry.path}, part ${part.number}`);
     const { whole: found, parts: digests } = await hashes(file, isMultipart(entry) ? entry.part_size : block);
     item.digests = digests;
     if (found !== entry.sha256) throw new BrandError(`${entry.path} has the SHA-256 ${found} and the plan says ${entry.sha256}: it is not the file the plan was made for`);
@@ -148,7 +164,12 @@ export async function upload(plan: UploadPlan, stateFile: string, locate: (path:
     const known = (state[`${entry.sha256} ${to}`] ??= { done: false, etags: {} });
     if (!known.done) {
       if (multi) await parts(entry, file, digests, known, save, report);
-      else await send(entry.url, "PUT", () => checked(file, entry.path, entry.size, digests), { "content-length": String(entry.size), ...Object.fromEntries(Object.entries(entry.headers ?? {}).map(([key, value]) => [key.toLowerCase(), value])) }, entry.path);
+      else {
+        const headers = signed(entry.headers, entry.size, entry.path);
+        // A body that is read as it goes has no length of its own.
+        headers.set("content-length", String(entry.size));
+        await send(entry.url, "PUT", () => checked(file, entry.path, entry.size, digests), headers, entry.path);
+      }
       known.done = true;
       save();
     }

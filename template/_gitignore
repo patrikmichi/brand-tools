@@ -1,0 +1,9 @@
+out/
+local.yaml
+.env
+.env.*
+node_modules/
+*.state.json
+.DS_Store
+Thumbs.db
+.obsidian/

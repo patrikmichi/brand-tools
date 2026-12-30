@@ -44,6 +44,9 @@ function checkFile(root: string, { path, stage }: VaultFile, rules: Rules): Prob
 }
 
 export function checkVault(root: string): Problem[] {
+  // The rules are read only when there is something to hold against them.
+  const files = vaultFiles(root);
+  if (!files.length) return [];
   const rules = loadContent(root);
-  return vaultFiles(root).flatMap((file) => attempt(file.path, () => checkFile(root, file, rules)));
+  return files.flatMap((file) => attempt(file.path, () => checkFile(root, file, rules)));
 }

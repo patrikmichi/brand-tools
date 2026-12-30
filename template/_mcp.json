@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "brand": { "command": "node", "args": ["-e", "let p=require('node:path'),r=process.cwd();while(!require('node:fs').existsSync(p.join(r,'.brand','mcp.mjs'))&&p.dirname(r)!==r)r=p.dirname(r);process.chdir(r);process.argv.splice(1,0,p.join(r,'.brand','mcp.mjs'));import(require('node:url').pathToFileURL(process.argv[1]))", "%package%@%version%", "mcp"] },
+    "views": { "type": "http", "url": "https://mcp.views.sk/mcp" },
+    "davinci_resolve": { "command": "node", "args": ["-e", "let p=require('node:path'),r=process.cwd();while(!require('node:fs').existsSync(p.join(r,'.brand','mcp.mjs'))&&p.dirname(r)!==r)r=p.dirname(r);process.chdir(r);process.argv.splice(1,0,p.join(r,'.brand','mcp.mjs'));import(require('node:url').pathToFileURL(process.argv[1]))", "%package%@%version%", "mcp", "--app", "davinci_resolve"] },
+    "aftereffects": { "command": "node", "args": ["-e", "let p=require('node:path'),r=process.cwd();while(!require('node:fs').existsSync(p.join(r,'.brand','mcp.mjs'))&&p.dirname(r)!==r)r=p.dirname(r);process.chdir(r);process.argv.splice(1,0,p.join(r,'.brand','mcp.mjs'));import(require('node:url').pathToFileURL(process.argv[1]))", "%package%@%version%", "mcp", "--app", "aftereffects"] }
+  }
+}

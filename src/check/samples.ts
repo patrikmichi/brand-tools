@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { z } from "zod";
 import { inside } from "../brand/paths.ts";
-import type { Problem } from "../brand/problem.ts";
+import { ProblemError, type Problem } from "../brand/problem.ts";
 import { FILES, loadFormats } from "../brand/repo.ts";
 import { loadYaml } from "../brand/yaml.ts";
 import { templateFiles } from "../render/own.ts";
@@ -13,15 +13,27 @@ import { weak } from "./words.ts";
 
 const takesSchema = z.strictObject({ takes: z.array(z.string().min(1)) });
 
-// The slides the own template draws, as templates.yaml says: it may give a shared name fields of its own.
-// Without that file it is not known for a brand with template code, which is not run here.
+// The slides the own template draws, as templates.yaml says: it may give a shared name fields of its own. Without
+// template code there is no such slide. With code and no readable list it is not known, because the code is not run here.
 function takes(root: string): string[] | undefined {
-  if (existsSync(inside(root, FILES.takes))) return loadYaml(root, FILES.takes, takesSchema).data.takes;
-  return templateFiles(root).some((f) => /\/templates\.(ts|mjs|js)$/.test(f)) ? undefined : [];
+  if (!templateFiles(root).some((f) => /\/templates\.(ts|mjs|js)$/.test(f))) return [];
+  if (!existsSync(inside(root, FILES.takes))) return undefined;
+  try {
+    return loadYaml(root, FILES.takes, takesSchema).data.takes;
+  } catch (error) {
+    if (error instanceof ProblemError) return undefined;
+    throw error;
+  }
+}
+
+// What is wrong with templates.yaml itself; `takes` goes on without it, so that the other checks run.
+export function checkTakes(root: string): Problem[] {
+  if (existsSync(inside(root, FILES.takes))) loadYaml(root, FILES.takes, takesSchema);
+  return [];
 }
 
 export const openSamples = (root: string): string[] =>
-  takes(root) ? [] : [`${FILES.takes}: not there, so the fields of shared templates are not checked. Name the slides the own template draws under takes`];
+  takes(root) || existsSync(inside(root, FILES.takes)) ? [] : [`${FILES.takes}: not there, so the fields of shared templates are not checked. Name the slides the own template draws under takes`];
 
 // What is wrong with a slide.
 export function slideChecker(root: string): (slide: Record<string, unknown>) => string[] {

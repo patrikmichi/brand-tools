@@ -8,7 +8,7 @@ import { BrandError } from "../brand/problem.ts";
 import { loadFormats, loadLook } from "../brand/repo.ts";
 import type { Size } from "../schemas/formats.ts";
 import type { Post } from "../schemas/samples.ts";
-import { launch, openPage } from "./browser.ts";
+import { drawer, openPage } from "./browser.ts";
 import { routeTemplates } from "../gpx/templates.ts";
 import { bundle } from "./bundle.ts";
 import { fonts } from "./fonts.ts";
@@ -44,28 +44,24 @@ export async function renderPosts(root: string, list: Post[], { out, base = join
 
   const css = [...faces.values()].join("") + styles() + own.css, script = await bundle(new URL("./still.client", import.meta.url));
   mkdirSync(out, { recursive: true });
-  const work = mkdtempSync(join(tmpdir(), "brand-render-")), browser = await launch();
-  const cut: string[] = [], queue = jobs.map((job, i) => ({ ...job, page: join(work, `${i}.html`) }));
-  const draw = async () => {
-    for (let job = queue.shift(); job; job = queue.shift()) {
-      const { width, height } = job.size;
-      writeFileSync(job.page, `<!DOCTYPE html><meta charset="utf-8"><style>${css}body{margin:0;width:${width}px}</style><body data-slide="${job.slide - 1}">${job.html}<script type="module">${script}</script>`);
-      const page = await openPage(browser, width, height);
-      try {
-        await page.goto(pathToFileURL(job.page).href, { waitUntil: "load" });
-        await page.waitForFunction("window.drawn !== undefined", { timeout: 30_000 });
-        const left = (await page.evaluate("window.drawn")) as string[];
-        if (left.length) cut.push(`${job.post}, slide ${job.slide} (${width}×${height}): shorten "${left[0]}"`);
-        else await page.screenshot({ path: writable(job.file) as `${string}.png` });
-      } finally {
-        await page.close();
-      }
-    }
-  };
+  const work = mkdtempSync(join(tmpdir(), "brand-render-")), pictures = drawer(), cut: string[] = [];
   try {
-    await Promise.all([draw(), draw(), draw()]);
+    for (const [i, job] of jobs.entries()) {
+      const { width, height } = job.size, source = join(work, `${i}.html`), slide = `${job.post}, slide ${job.slide}`;
+      writeFileSync(source, `<!DOCTYPE html><meta charset="utf-8"><style>${css}body{margin:0;width:${width}px}</style><body data-slide="${job.slide - 1}">${job.html}<script type="module">${script}</script>`);
+      await pictures.draw(slide, async (browser) => {
+        const page = await openPage(browser, width, height);
+        await page.goto(pathToFileURL(source).href, { waitUntil: "load" });
+        // By default the check itself waits for animation frames.
+        await page.waitForFunction("window.drawn !== undefined", { polling: 50 });
+        const left = (await page.evaluate("window.drawn")) as string[];
+        if (left.length) cut.push(`${slide} (${width}×${height}): shorten "${left[0]}"`);
+        else await page.screenshot({ path: writable(job.file) as `${string}.png` });
+        await page.close();
+      });
+    }
   } finally {
-    await browser.close();
+    await pictures.close();
     rmSync(work, { recursive: true, force: true });
   }
   if (cut.length) throw new BrandError(`text does not fit:\n${cut.sort().join("\n")}`);

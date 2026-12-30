@@ -1,0 +1,4 @@
+# Copy to local.yaml and set the folders of this computer. local.yaml is never saved to git.
+folders:
+  footage: /Volumes/Drive/footage
+  projects: 'D:\projects'
