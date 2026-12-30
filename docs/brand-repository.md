@@ -19,6 +19,8 @@
 | `visuals/video/samples.yaml` | sample texts of the reel layouts on the preview page (optional) |
 | `systems/news.yaml` | `sources` (name, url, kind `feed`, `hackernews`, `github` or `papers`, `first`, `only`, `days`), `pages` |
 | `systems/gpx.yaml` | `wind`, `profile_height` |
+| `.agents/skills/`, `.claude/skills/` | the shared skills, written by `brand update`, and skills of the brand itself under other names |
+| `.brand-tools.json` | written by `brand update`: version and hashes of the shared skills; never changed by hand |
 | `vault/<stage>/` | notes (`.md`) and drafts (`.yaml`); a finished draft has `topic`, `hook` and `cta` |
 
 Stages: `00-inbox`, `01-raw-ideas`, `02-developed-ideas`, `03-drafts`, `04-final-content`, `05-shot-material`, `06-content-plan`, `07-archive`.

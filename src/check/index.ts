@@ -5,6 +5,7 @@ import type { Problem } from "../brand/problem.ts";
 import { FILES, loadBrand, loadFormats } from "../brand/repo.ts";
 import { loadYaml } from "../brand/yaml.ts";
 import { gpxSchema, newsSchema } from "../schemas/systems.ts";
+import { checkSkills, RECORD } from "../update/skills.ts";
 import { attempt } from "./attempt.ts";
 import { checkKit } from "./kit.ts";
 import { checkSamples } from "./samples.ts";
@@ -28,6 +29,11 @@ export function checkBrand(root: string): Result {
     open = found.open;
     return found.problems;
   };
+  const skills = () => {
+    const found = checkSkills(root);
+    open.push(...found.open);
+    return found.problems;
+  };
   const problems = [
     ...attempt(FILES.brand, () => (loadBrand(root), [])),
     ...attempt(FILES.formats, () => (loadFormats(root), [])),
@@ -35,6 +41,7 @@ export function checkBrand(root: string): Result {
     ...attempt(FILES.strategy, () => checkStrategy(root)),
     ...attempt(FILES.samples, () => checkSamples(root)),
     ...attempt(FILES.brand, () => systems(root)),
+    ...attempt(RECORD, skills),
     // The drafts are held against the files above, so they wait until those can be read.
     ...attempt(FILES.writing, () => checkVault(root)),
   ];
