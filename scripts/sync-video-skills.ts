@@ -2,8 +2,9 @@
 //   node scripts/sync-video-skills.ts <agent-os checkout> [--forbid word]...
 // The source is written for another setup, so passages about it are replaced below. A passage that is no longer found stops
 // the script: somebody has to read the new text before it is published. --forbid names further words that may not appear.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 export const HUBS = ["davinci", "aftereffects"] as const;
@@ -20,7 +21,7 @@ export const CHANGES: Record<string, Change[]> = {
     ["Work the owner steers shot by shot stays in this session. A bounded job with a clear result, above all one that looks at many frames, goes to the `video-editor` agent with the Agent tool: name the playbook, the project, the timeline and the result wanted. One session or agent", "One conversation"],
     ["because all of them share the open project", "because all share the open project"],
     ["Motion graphics and composites in After Effects are `/aftereffects`. Scripts, storyboards, Remotion, HyperFrames and brand grade presets are `/content video`.", `Motion graphics and composites in After Effects: \`${ROOT}aftereffects/SKILL.md\`.`],
-    ['say so and point to "DaVinci Resolve" in `agent-os/host/INSTALL.md`', "say so, and run `brand doctor`, which names what is missing"],
+    ['say so and point to "DaVinci Resolve" in `agent-os/host/INSTALL.md`', "say so. `brand doctor` tells whether Resolve is installed, not whether it is connected: for that, look for the server `davinci_resolve` in `.mcp.json` (Claude) or `.codex/config.toml` (Codex), and restart the client after a change"],
   ],
   "davinci/playbooks/color.md": [
     ["A brand look is a preset of `${CLAUDE_PLUGIN_ROOT}/skills/content/references/colour-grading/index.md`, a saved", "The look of the brand is `look` in `design/kit.yaml`, a saved"],
@@ -49,7 +50,7 @@ export const CHANGES: Record<string, Change[]> = {
     ["`/aftereffects <playbook> <what to do>` works in Adobe After Effects on this machine through agent-os's own MCP server", "Work happens in Adobe After Effects on this computer through its MCP server"],
     ["is `/davinci fusion`; graphics made of code are `/content video`.", `is \`${ROOT}davinci/playbooks/fusion.md\`.`],
     ["A bounded job with a clear result goes to the `video-editor` agent with the Agent tool: name the playbook, the project and the result wanted. One session or agent works", "One conversation works"],
-    ['say so and point to "After Effects" in `agent-os/host/INSTALL.md`', "say so, and run `brand doctor`, which names what is missing"],
+    ['say so and point to "After Effects" in `agent-os/host/INSTALL.md`', "say so. `brand doctor` tells whether After Effects is installed, not whether it is connected: for that, look for the server `aftereffects` in `.mcp.json` (Claude) or `.codex/config.toml` (Codex), and restart the client after a change"],
   ],
   "aftereffects/playbooks/motion.md": [["come from the brand files that `/content video` names", "come from `design/kit.yaml`"]],
   "aftereffects/playbooks/render.md": [
@@ -76,10 +77,11 @@ export function convert(path: string, text: string, changes: Change[] = []): str
   });
 }
 
-// Words that may not be published and links to files that are not there.
+// Words that may not be published, in a text or in the name of its file, and links to files that are not there.
 export function faults(files: Files, forbidden: string[] = []): string[] {
   return [...files].flatMap(([path, text]) => {
-    const lower = text.toLowerCase(), words = [...FORBIDDEN, ...forbidden].filter((w) => lower.includes(w.toLowerCase())).map((w) => `${path}: forbidden "${w}"`);
+    const has = (value: string) => [...FORBIDDEN, ...forbidden].filter((w) => value.toLowerCase().includes(w.toLowerCase()));
+    const words = [...has(path).map((w) => `${path}: forbidden "${w}" in its name`), ...has(text).map((w) => `${path}: forbidden "${w}"`)];
     const links = [...text.matchAll(/`(\.{1,2}\/[^`\s]+)`|\]\(([^)#\s]+)[^)]*\)/g)].map((m) => (m[1] ?? m[2]) as string).filter((link) => !/^[a-z]+:/.test(link));
     return [...words, ...links.filter((link) => !files.has(posix.join(posix.dirname(path), link))).map((link) => `${path}: ${link} is not there`)];
   });
@@ -98,7 +100,7 @@ export function collect(source: string): Files {
   return files;
 }
 
-if (import.meta.main) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { forbid: { type: "string", multiple: true } } });
   const checkout = positionals[0], source = resolve(checkout ?? "", "plugin", "skills"), target = join(import.meta.dirname, "..", "skills", "video");
   if (!checkout || !HUBS.every((hub) => existsSync(join(source, hub)))) throw new Error("usage: node scripts/sync-video-skills.ts <checkout that holds plugin/skills> [--forbid word]...");

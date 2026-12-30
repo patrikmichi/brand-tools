@@ -15,7 +15,7 @@ One conversation works in After Effects at a time.
 
 ## Before anything else
 
-1. Call `mcp__aftereffects__status`. If the tools are missing, After Effects is not connected here: say so, and run `brand doctor`, which names what is missing. If it does not run, call `mcp__aftereffects__launch` and ask again after half a minute.
+1. Call `mcp__aftereffects__status`. If the tools are missing, After Effects is not connected here: say so. `brand doctor` tells whether After Effects is installed, not whether it is connected: for that, look for the server `aftereffects` in `.mcp.json` (Claude) or `.codex/config.toml` (Codex), and restart the client after a change. If it does not run, call `mcp__aftereffects__launch` and ask again after half a minute.
 2. Call `mcp__aftereffects__open_project` with the project of the request. It opens a numbered copy beside the original; with `create` it makes a new project. Keep the `project` path it returns: every change names it.
 3. Read `./references/operations/index.md`: how the tools behave and what they cannot do.
 

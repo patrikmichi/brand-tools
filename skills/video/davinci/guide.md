@@ -18,7 +18,7 @@ Motion graphics and composites in After Effects: `../aftereffects/guide.md`.
 
 ## Before anything else
 
-1. Call `mcp__davinci_resolve__get_resolve_status`. If the tools are missing, Resolve Studio is not connected here: say so, and run `brand doctor`, which names what is missing. On a machine without Resolve you can still write a script for the person to run in Workspace > Console.
+1. Call `mcp__davinci_resolve__get_resolve_status`. If the tools are missing, Resolve Studio is not connected here: say so. `brand doctor` tells whether Resolve is installed, not whether it is connected: for that, look for the server `davinci_resolve` in `.mcp.json` (Claude) or `.codex/config.toml` (Codex), and restart the client after a change. On a machine without Resolve you can still write a script for the person to run in Workspace > Console.
 2. Read `./references/resolve-mcp/index.md`: how `mcp__davinci_resolve__run_script` behaves, and what the API cannot do.
 3. Read the project name, the timeline name, its frame rate and its start frame, and confirm that they are what the request means.
 
