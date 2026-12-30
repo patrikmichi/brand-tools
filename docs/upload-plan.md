@@ -30,7 +30,9 @@ Addresses are `https`; `http` only to `localhost`. Redirects are refused. At mos
 
 ## Continuation
 
-What arrived is written to `<plan.json>.state.json`. Running the command again sends only what is missing. When the addresses have expired, write new ones into a plan of the same name: parts already sent stay valid while `upload_id` and `part_size` are the same. Parts that the state has may be left out of the new plan.
+What arrived is written to `<plan.json>.state.json`. Running the command again sends only what is missing. When the addresses have expired, write new ones into a plan of the same name. A single file counts as sent while its `sha256` and the address without its query are the same. Parts stay valid while `sha256`, `upload_id` and `part_size` are the same; parts that the state has may be left out of the new plan, down to `"parts": []` when only the completion is missing.
+
+A file that changes while it is sent is not sent as the checked one: its part is held back, and a single file never arrives complete.
 
 ## Result
 
