@@ -56,15 +56,21 @@ The video servers stand in the shared settings of every brand. Each starts the p
 
 `.brand-tools.json` keeps the version and the hash of each file as it was written, and belongs in git. A file that differs from its hash was changed by hand: the update lists it and leaves it, and `brand check` shows it as open. To take the shared file again, move the changed one away and run `brand update`. Skills of the brand itself lie beside the shared ones and are never touched. Line endings do not count as a change.
 
+## License
+
+All rights reserved: the code may be read, and people invited to work on a brand may run it for that work ([LICENSE](LICENSE)). Dependencies keep their own licenses.
+
 ## Development
 
 ```bash
 npm ci
-npm run check    # types, tests, build
+npm run check    # types, tests, build, contents of the package
 ```
 
 `BRAND_KITS=<folder> node --test src/render/compare.test.ts` draws the samples of an earlier set of kits with their renderer (needs Bun) and with this one, and compares the pictures.
 
 `node scripts/sync-video-skills.ts <checkout> [--forbid word]...` copies the playbooks for DaVinci Resolve and After Effects into `skills/video/`. It replaces the passages about the setup they were written for, and stops when one of those has changed, when a forbidden word is left or when a path leads nowhere. Names that may not be published are given with `--forbid`, so that they are not in this repository.
+
+How a version is released: [docs/releasing.md](docs/releasing.md).
 
 The files of a brand are read as data. Its templates in `visuals/templates/` are code and run when its pictures are drawn.

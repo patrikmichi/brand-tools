@@ -10,7 +10,7 @@ No data of a real brand in any file or commit: no names, texts, strategies, colo
 
 ```bash
 npm ci
-npm run check      # types, tests, build
+npm run check      # types, tests, build, contents of the package
 ```
 
 - Source runs without a build: relative imports end in `.ts`, syntax stays erasable. `scripts/build.ts` compiles to `dist/` and copies the styles.
