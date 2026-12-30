@@ -1,0 +1,31 @@
+- name: "Carousel: one repair"
+  format: post
+  carousel: true
+  slides:
+    - { template: hook, chips: [Repair], title: "The lamp that *would not* light", text: One screw, ten minutes. }
+    - { template: point, number: "1", title: Pull the plug, text: Nothing is opened while it has power. }
+    - { template: compare, before: { label: Before, text: A loose wire }, after: { label: After, text: A tight one } }
+    - { template: checklist, title: What you need, items: [A screwdriver, A cloth, Good light] }
+    - { template: cta, title: "What waits in *your* drawer?", action: Tell us below }
+- name: Story
+  format: story
+  slides:
+    - { template: question, title: "Fix it or *replace* it?", options: [Fix it, Replace it] }
+    - { template: statement, text: "Slow work ~lasts~", tone: accent, series: amber }
+- name: Other formats
+  format: square
+  slides:
+    - { template: news, chips: [News], title: A repair cafe opens, text: It is invented for this sample., source: Example Gazette }
+    - { template: offer, title: A quiet workshop, facts: [{ name: When, value: a Saturday }, { name: Seats, value: six }], action: Save a seat }
+- name: Wide
+  format: wide
+  slides:
+    - { template: hook, title: "Sharpen before you *cut*", text: Why a dull blade slips. }
+- name: Thumbnail
+  format: thumbnail
+  slides:
+    - { template: hook, title: "Fix a *dripping* tap" }
+- name: Newsletter header
+  format: newsletter
+  slides:
+    - { template: statement, text: "Notes from the *workbench*" }

@@ -1,0 +1,34 @@
+# Paths count from this folder. null means undecided.
+claim: Small tools for slow mornings.
+source: invented for the tests
+colors:
+  background: "#FFFFFF"
+  text: "#1C1B1A"
+  muted: "#1C1B1AA6"
+  accent: "#1F6F5C"
+  on_accent: "#FFFFFF"
+  dark: { background: "#14201D", text: "#FFFFFF", accent: "#9BE3CF" }
+  series: { amber: "#F2B84B", coral: "#E8705F" }
+  support: { chip: "#FFFFFF" }
+type:
+  heading: { family: Inter, weights: [700], case: sentence, tracking: -20 }
+  body: { family: Inter, weights: [400], case: sentence, tracking: 0 }
+  accent: null
+  install: Inter from rsms.me
+fonts: {}
+logo:
+  on_light: logos/on-light.svg
+  on_dark: logos/on-dark.svg
+  wordmark: Lantern Works
+  rules: null
+signature:
+  - { element: drifting mesh, preview: mesh, build: soft shapes drift on the dark ground, use: the ground of title cards }
+imagery: null
+ornament: null
+content: { formats: [posts, carousels], about: [repair, patience], action: follow }
+captions: { font: body, key: heading, color: "#FFFFFF", highlight: "#9BE3CF", background: "#14201D" }
+motion: { feel: calm, avoid: [bounce] }
+look: { grade: null, lut: null }
+voice: { presenter: null, ai_voice: null, tone: plain }
+avoid: [stock photos of handshakes]
+scene: { field: mesh, enter: rise, grain: 0.1, corner: 2 }

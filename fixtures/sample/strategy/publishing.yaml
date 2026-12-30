@@ -1,0 +1,8 @@
+channels: [instagram, linkedin]
+week:
+  - { day: tue, time: "09:00", pillar: Repair, format: carousel }
+  - { day: thu, time: "09:00", pillar: rotate, format: post }
+  - { day: sat, time: "10:00", pillar: month, format: reel, every: 2 }
+months: { 2027-01: Patience, 2027-02: Repair }
+event_days:
+  - { when: the evening before a repair fair, pillar: Repair, format: story }

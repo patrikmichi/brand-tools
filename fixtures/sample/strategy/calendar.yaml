@@ -1,0 +1,3 @@
+events:
+  - { name: Spring cleaning, date: 03-20, weeks_ahead: 3 }
+  - { name: Repair fair, date: 2027-02-13, end: 2027-02-14, weeks_ahead: 6, note: invented }

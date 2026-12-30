@@ -1,0 +1,13 @@
+title: The lamp that would not light
+pillar: Repair
+format: carousel
+topic: lamps
+hook: story
+cta: comment
+status: approved
+approved_by: Sam Reed
+caption: The lamp works again after one screw and ten quiet minutes. What waits in your drawer?
+slides:
+  - { template: hook, title: "The lamp that *would not* light" }
+  - { template: point, title: Pull the plug, text: Nothing is opened while it has power. }
+  - { template: cta, title: "What waits in *your* drawer?", action: Tell us below }
