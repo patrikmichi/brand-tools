@@ -8,7 +8,7 @@ import { gpxSchema, newsSchema } from "../schemas/systems.ts";
 import { checkSkills, RECORD } from "../update/skills.ts";
 import { attempt } from "./attempt.ts";
 import { checkKit } from "./kit.ts";
-import { checkSamples, openSamples } from "./samples.ts";
+import { checkSamples, checkTakes, openSamples } from "./samples.ts";
 import { checkStrategy } from "./strategy.ts";
 import { checkVault } from "./vault.ts";
 
@@ -43,6 +43,7 @@ export function checkBrand(root: string): Result {
     ...attempt(FILES.formats, () => (loadFormats(root), [])),
     ...attempt(FILES.kit, kit),
     ...attempt(FILES.strategy, () => checkStrategy(root)),
+    ...attempt(FILES.takes, () => checkTakes(root)),
     ...attempt(FILES.samples, samples),
     ...attempt(FILES.brand, () => systems(root)),
     ...attempt(RECORD, skills),

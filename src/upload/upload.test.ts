@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
@@ -12,7 +12,7 @@ import { planSchema, type UploadPlan } from "./plan.ts";
 import { upload } from "./upload.ts";
 
 const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
-const received = new Map<string, Buffer>(), requests: string[] = [];
+const received = new Map<string, Buffer>(), requests: string[] = [], sentHeaders = new Map<string, IncomingHttpHeaders>();
 let server: Server, base = "", failing = "", completed = "";
 
 before(async () => {
@@ -22,6 +22,7 @@ before(async () => {
     request.on("end", () => {
       const url = request.url ?? "", body = Buffer.concat(chunks);
       requests.push(url);
+      sentHeaders.set(url, request.headers);
       if (url === failing) return request.socket.destroy();
       if (url === "/expired") return response.writeHead(403).end("Request has expired");
       if (url === "/complete") completed = body.toString("utf8");
@@ -205,4 +206,28 @@ test("more than 10,000 parts are refused before anything is read or sent", async
   // The hash is wrong: it is never computed.
   await assert.rejects(upload({ version: 1, files: [{ ...video, path: "many.bin", size: 20_000, part_size: 1 }] }, state, locate), /10,000 parts/);
   assert.deepEqual(requests, []);
+});
+
+test("a length header that differs from the file is refused before anything is sent", async () => {
+  const { plan, state, locate } = setup(), [first, second] = plan.files;
+  assert.ok(first && "url" in first && second && "parts" in second);
+  requests.length = 0;
+  for (const name of ["Content-Length", "content-length"]) {
+    await assert.rejects(upload({ version: 1, files: [{ ...first, headers: { [name]: String(picture.length + 1) } }] }, state, locate), /content-length/);
+  }
+  const parts = second.parts.map((p) => ({ ...p, headers: { "Content-Length": "999" } }));
+  await assert.rejects(upload({ version: 1, files: [first, { ...second, parts }] }, state, locate), /content-length/);
+  assert.deepEqual(requests, []);
+});
+
+test("a length header that agrees is sent once, and a header written with two spellings keeps both values", async () => {
+  const { plan, state, locate } = setup(), [first, second] = plan.files;
+  assert.ok(first && "url" in first && second && "parts" in second);
+  const length = String(picture.length);
+  const headers = { "Content-Length": length, "content-length": length, "X-Meta": "a", "x-meta": "b" };
+  const parts = second.parts.map((p) => ({ ...p, headers: { "Content-Length": String(p.number === 3 ? 500 : 1000) } }));
+  await upload({ version: 1, files: [{ ...first, headers }, { ...second, parts }] }, state, locate);
+  assert.equal(sentHeaders.get("/picture")?.["content-length"], length);
+  assert.equal(sentHeaders.get("/picture")?.["x-meta"], "a, b");
+  assert.equal(sentHeaders.get("/part3")?.["content-length"], "500");
 });

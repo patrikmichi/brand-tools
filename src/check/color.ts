@@ -15,7 +15,8 @@ export function hex(color: string): string {
   let channels: number[];
   if (kind === "rgb") channels = [a, b, c].map((v) => (v.endsWith("%") ? share(v) * 255 : parseFloat(v)));
   else if (kind === "hsl") {
-    const light = share(c), strength = share(b) * Math.min(light, 1 - light);
+    const within = (value: string) => Math.min(1, Math.max(0, share(value)));
+    const light = within(c), strength = within(b) * Math.min(light, 1 - light);
     channels = [0, 8, 4].map((n) => {
       const k = (n + parseFloat(a) / 30) % 12;
       return (light - strength * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255;
@@ -28,16 +29,25 @@ export function hex(color: string): string {
 
 const channels = (color: string) => [1, 3, 5].map((i) => parseInt(hex(color).slice(i, i + 2), 16));
 
-const luminance = (hex: string) => {
-  const [r, g, b] = channels(hex).map((v) => {
+// How much of what lies behind a color it covers, 0 to 1.
+export const opacity = (color: string) => {
+  const code = hex(color);
+  return code.length === 9 ? parseInt(code.slice(7), 16) / 255 : 1;
+};
+
+const luminance = (rgb: number[]) => {
+  const [r, g, b] = rgb.map((v) => {
     const s = v / 255;
     return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   }) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-export const contrast = (a: string, b: string) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+// The contrast of a text on an opaque ground; a translucent text is seen mixed with it.
+export const contrast = (text: string, ground: string) => {
+  const under = channels(ground), share = opacity(text);
+  const seen = channels(text).map((v, i) => v * share + (under[i] as number) * (1 - share));
+  const [hi, lo] = [luminance(seen), luminance(under)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 };
 
