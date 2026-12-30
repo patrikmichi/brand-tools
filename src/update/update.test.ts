@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { parse } from "yaml";
 import { checkBrand } from "../check/index.ts";
 import { change, sampleBrand } from "../testing/fixture.ts";
-import { CLIENTS, RECORD, sharedSkills, type Shared } from "./skills.ts";
+import { CLIENTS, hash, RECORD, sharedSkills, type Shared } from "./skills.ts";
 import { update } from "./update.ts";
 
 const cli = join(import.meta.dirname, "..", "cli", "main.ts");
@@ -81,6 +81,7 @@ test("news and gpx come and go with the systems of the brand", () => {
   change(root, "brand.yaml", "systems: [news, gpx]", "systems: [gpx]");
   assert.match(checkBrand(root).problems.map((p) => p.message).join(), /\(news\): run brand update/);
   write(root, ".agents/skills/news/SKILL.md", "mine\n");
+  assert.ok(checkBrand(root).open.some((o) => o.startsWith(".agents/skills/news/SKILL.md: changed by hand")));
   const { removed, kept } = update(root);
   assert.deepEqual(removed, [".claude/skills/news/SKILL.md"]);
   assert.deepEqual(kept, [".agents/skills/news/SKILL.md"]);
@@ -96,19 +97,33 @@ test("an older computer does not take a brand back", () => {
 });
 
 test("the record reaches no other file of the brand", () => {
-  for (const path of ["brand.yaml", ".claude/skills/../../brand.yaml", ".claude/settings.json"]) {
+  for (const path of ["brand.yaml", ".claude/skills/../../brand.yaml", ".claude/skills/../settings.json", ".claude/skills/write/../../settings.json", ".claude/skills/.. /settings.json", ".claude/settings.json"]) {
     const root = sampleBrand();
-    write(root, RECORD, JSON.stringify({ version: "0.1.0", files: { [path]: "0".repeat(64) } }));
-    assert.throws(() => update(root), /cannot be read/);
+    write(root, ".claude/settings.json", "{}\n");
+    // The hash fits, so only the path stands between the record and the file.
+    write(root, RECORD, JSON.stringify({ version: "0.1.0", files: { [path]: hash(path === "brand.yaml" || path.endsWith("/brand.yaml") ? read(root, "brand.yaml") : "{}\n") } }));
+    assert.throws(() => update(root), /cannot be read/, path);
+    assert.ok(existsSync(join(root, ".claude/settings.json")) && existsSync(join(root, "brand.yaml")), path);
   }
 });
 
 test("nothing is written through a link", { skip: process.platform === "win32" }, () => {
-  const root = sampleBrand(), other = sampleBrand();
-  mkdirSync(join(root, ".claude"));
-  symlinkSync(other, join(root, ".claude/skills"));
-  assert.throws(() => update(root), /leads outside/);
-  assert.ok(!existsSync(join(root, ".agents")));
+  const outside = sampleBrand();
+  for (const [link, target] of [[".claude/skills", outside], [".claude/skills", "design"], [".claude", "design"], [".claude/skills/write", "design"], [".claude/skills/write/references", "design"]] as const) {
+    const root = sampleBrand(), before = readdirSync(join(root, "design"));
+    mkdirSync(dirname(join(root, link)), { recursive: true });
+    symlinkSync(target === outside ? outside : join(root, target), join(root, link));
+    assert.throws(() => update(root), /is a link/, link);
+    assert.ok(!existsSync(join(root, ".agents")), link);
+    assert.deepEqual(readdirSync(join(root, "design")), before, link);
+  }
+});
+
+test("a record that cannot be read is brought back, not deleted", () => {
+  const root = sampleBrand();
+  update(root);
+  write(root, RECORD, `<<<<<<< HEAD\n${read(root, RECORD)}`);
+  assert.throws(() => update(root), (error: Error) => /last saved version/.test(error.message) && !/delete/.test(error.message));
 });
 
 const shared = sharedSkills().files, pages = [...shared];
@@ -136,4 +151,19 @@ test("skills name only commands that exist, and nothing of where they were writt
     for (const [, name] of text.matchAll(/`brand ([a-z]+)/g)) assert.ok(commands.has(name), `${path}: brand ${name}`);
     assert.doesNotMatch(text, /agent-os|CLAUDE_PLUGIN_ROOT|monorepo|\/home\//i, path);
   }
+});
+
+test("no skill puts free text into a shell command between double quotes", () => {
+  for (const [path, text] of pages) assert.doesNotMatch(text, /`(brand|git) [^`\n]*"</, path);
+});
+
+test("the way of a newsletter works with the commands it names", () => {
+  const formats = shared.get("write/references/formats.md") ?? "", root = sampleBrand();
+  for (const name of ["write", "review", "send", "visuals"]) assert.match(shared.get(`${name}/SKILL.md`) ?? "", /newsletter[\s\S]*formats\.md/i, name);
+  const example = formats.match(/```markdown\n([\s\S]*?)```/)?.[1]?.replace(/^ {2}/gm, "") ?? "";
+  write(root, "vault/04-final-content/issue.md", example.replace("one of strategy/strategy.md", "Repair").replace("one of strategy/topics.yaml", "lamps"));
+  assert.deepEqual(checkBrand(root).problems, []);
+  const run = spawnSync(process.execPath, [cli, "brief", "--pillar", "Repair", "--topic", "lamps"], { encoding: "utf8", cwd: root });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /How Lantern Works writes/);
 });

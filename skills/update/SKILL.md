@@ -15,5 +15,6 @@ Read [how-we-work.md](../start/references/how-we-work.md) once per session.
    - keep it: nothing to do, it will be listed again next time
    - take the new one: move the changed file out of the skills folders, for example to `out/`, and run `brand update` again
    - both: put the brand's own rule into `writing/writing.md` or into a skill with a name of its own, then take the new one
+   When the command says that `.brand-tools.json` cannot be read, bring its last good version back: find it with `git log --oneline -- .brand-tools.json`, then `git restore --source '<version>' -- .brand-tools.json`, and run `brand update` again. Do not delete it: without it, old files look like files changed by hand and are not renewed.
 6. **Check:** `brand check` and `brand doctor`. Name what a new version asks for.
 7. **Save** the result with `save`, and ask the person to open a new conversation, because this one still works with the old skills.

@@ -45,10 +45,13 @@ export function sharedSkills(): Shared {
 
 export const hash = (text: string) => createHash("sha256").update(normal(text)).digest("hex");
 
+// Only files of skills, so that a record can never name another file of the brand. Every part of the path begins with a
+// letter, a number or a line, which leaves no room for `..` in any spelling.
+const isSkillFile = (path: string) => CLIENTS.some((client) => path.startsWith(`${client}/`) && path.slice(client.length + 1).split("/").every((part, _, all) => all.length > 1 && /^\w[\w.-]*$/.test(part)));
+
 const recordSchema = z.strictObject({
   version: z.string().regex(/^\d+\.\d+\.\d+/),
-  // Only files of skills, so that a record can never name another file of the brand.
-  files: z.record(z.string().regex(/^\.(agents|claude)\/skills\/(?!.*(^|\/)\.\.(\/|$))[^\\]+$/), z.string().regex(/^[0-9a-f]{64}$/)),
+  files: z.record(z.string().refine(isSkillFile, "a file of a skill"), z.string().regex(/^[0-9a-f]{64}$/)),
 });
 export type SkillRecord = z.infer<typeof recordSchema>;
 
@@ -57,7 +60,7 @@ export function readRecord(root: string): SkillRecord | undefined {
   try {
     return loadYaml(root, RECORD, recordSchema).data;
   } catch (error) {
-    if (error instanceof ProblemError) throw new BrandError(`${RECORD} cannot be read: delete it and run brand update, which writes it again`);
+    if (error instanceof ProblemError) throw new BrandError(`${RECORD} cannot be read: bring back its last saved version from git and run brand update again. It is what tells files of an earlier version from files changed by hand; without it both are left as they are`);
     throw error;
   }
 }
@@ -71,11 +74,18 @@ export interface Compared {
   dropped: { path: string; state: "outdated" | "changed" }[];
 }
 
+// No part of the path may be a link, also not one that stays in the brand: the two clients would share files, or a folder
+// that is not of the skills would get them.
+function unlinked(root: string, path: string): string {
+  path.split("/").reduce((folder, part) => writable(join(folder, part)), root);
+  return inside(root, path);
+}
+
 export function compareSkills(root: string, shared: Shared): Compared {
   const record = readRecord(root), used = loadBrand(root).data.systems;
   const unused = SYSTEMS.filter((name) => !used.includes(name)).map((name) => `${name}/`);
   const onDisk = (path: string) => {
-    const file = writable(inside(root, path));
+    const file = unlinked(root, path);
     return existsSync(file) ? hash(readFileSync(file, "utf8")) : undefined;
   };
   const files = CLIENTS.flatMap((client) => [...shared.files].filter(([name]) => !unused.some((u) => name.startsWith(u))).map(([name, text]) => {
@@ -101,7 +111,7 @@ export const newer = (a: string, b: string) => {
 export function checkSkills(root: string, shared = sharedSkills()): { problems: Problem[]; open: string[] } {
   const { record, files, dropped } = compareSkills(root, shared);
   if (!record && files.every((f) => f.state === "missing")) return { problems: [], open: ["the shared skills are not here yet: run brand update"] };
-  const open = files.filter((f) => f.state === "changed").map((f) => `${f.path}: changed by hand, brand update leaves it alone`);
+  const open = [...files, ...dropped].filter((f) => f.state === "changed").map((f) => `${f.path}: changed by hand, brand update leaves it alone`);
   const stale = [...files.filter((f) => f.state === "missing" || f.state === "outdated"), ...dropped.filter((f) => f.state === "outdated")];
   if (!stale.length) return { problems: [], open };
   const help = record && newer(record.version, shared.version) ? `they are of version ${record.version}: run ${INSTALL}` : "run brand update";
