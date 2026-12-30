@@ -7,7 +7,14 @@ export type FormatKind = (typeof FORMAT_KINDS)[number];
 
 const text = z.string().min(1);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time such as "09:00"');
-const date = z.string().regex(/^(\d{4}-)?(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, "a date as 2027-03-21, or 03-21 for every year");
+// Whether a date as 2027-03-21 is in the calendar; 2027-02-29 is not.
+export const isDate = (value: string) => {
+  const at = Date.parse(`${value}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(at) && new Date(at).toISOString().startsWith(value);
+};
+// A date for every year is held against a leap year.
+const date = z.string().refine((value) => isDate(value.length === 5 ? `2028-${value}` : value), "a date as 2027-03-21, or 03-21 for every year");
+export const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "a month as 2027-01");
 
 // `rotate` as a pillar takes turns by the week, `month` is the one that `months` names.
 const slot = z.strictObject({
@@ -23,7 +30,7 @@ const slot = z.strictObject({
 export const publishingSchema = z.strictObject({
   active: z.boolean().default(true),
   channels: z.array(text),
-  months: z.record(z.string().regex(/^\d{4}-\d{2}$/, "a month as 2027-01"), text).optional(),
+  months: z.record(month, text).optional(),
   week: z.array(slot),
   // Posts that follow an event and not the week, such as the evening before a match.
   event_days: z.array(z.strictObject({ when: text, pillar: text, format: z.enum(FORMAT_KINDS), if: text.optional() })).optional(),

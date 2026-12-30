@@ -1,6 +1,7 @@
 // A draft of a post, and the notes of vault/.
 import { z } from "zod";
 import { FORMAT_KINDS } from "./strategy.ts";
+import { written } from "./written.ts";
 
 export const HOOKS = ["question", "claim", "number", "story", "how-to", "other"] as const;
 export const CTAS = ["none", "comment", "save", "share", "link", "buy"] as const;
@@ -21,7 +22,7 @@ export const draftSchema = z.strictObject({
   cta: z.enum(CTAS).optional(),
   status: z.enum(["draft", "approved"]),
   approved_by: z.string().nullish(),
-  sources: z.array(z.strictObject({ what: z.string(), url: z.url(), date: z.coerce.string().optional() })).optional(),
+  sources: z.array(z.strictObject({ what: z.string(), url: z.url(), date: written })).optional(),
   caption: z.string(),
   hashtags: z.array(z.string()).optional(),
   slides: z.array(slide).optional(),
@@ -39,7 +40,7 @@ export const noteSchema = z.looseObject({
   pillar: z.string().optional(),
   topic: z.string().optional(),
   dimension: z.string().optional(),
-  approved_at: z.coerce.string().optional(),
+  approved_at: written,
   approved_by: z.string().nullish(),
   hook: z.enum(HOOKS).optional(),
   cta: z.enum(CTAS).optional(),

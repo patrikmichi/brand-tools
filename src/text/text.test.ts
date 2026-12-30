@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { stringify } from "yaml";
 import { loadContent } from "../brand/repo.ts";
+import { parseNote } from "../brand/yaml.ts";
+import { checkVault } from "../check/vault.ts";
+import { noteSchema } from "../schemas/draft.ts";
 import { sampleBrand, temporary } from "../testing/fixture.ts";
 import { brief } from "./brief.ts";
 import { produce, review } from "./draft.ts";
@@ -27,9 +30,9 @@ test("a carousel note keeps every word, and its brief stays out", () => {
 });
 test("a reel note becomes lines without the farewell, and the approval comes along", () => {
   const body = "## Hook\n„Maybe not.“ Will you say it?\n\n## Rozvinutie\nFirst sentence. Second sentence.\n\n## Záver\nAnd you?\n\n## Signature ending\nBye.\n";
-  const draft = imported(note("reel", body, "stage: final\napproved_at: 2027-01-01T10:00:00Z"), content());
+  const draft = imported(note("reel", body, "stage: final\napproved_at: 2027-01-01T10:00:00Z\napproved_by: Sam Reed"), content());
   assert.deepEqual(draft.script?.map((l) => l.say), ["„Maybe not.“", "Will you say it?", "First sentence.", "Second sentence.", "And you?"]);
-  assert.deepEqual([draft.status, draft.approved_by], ["approved", "Lantern Works"]);
+  assert.deepEqual([draft.status, draft.approved_by], ["approved", "Sam Reed"]);
   assert.throws(() => imported(note("reel", "## Hook\nOnly this.\n"), content()), /Rozvinutie/);
   assert.throws(() => imported(note("essay", ""), content()), /essay/);
 });
@@ -43,4 +46,22 @@ test("a draft is reviewed with lines and tags, and becomes caption and pictures"
   assert.ok(review(root, "vault/03-drafts/empty.yaml").review.problems.length > 0);
   await assert.rejects(produce(root, "vault/03-drafts/empty.yaml", join(out, "no")), /has problems/);
   assert.equal(existsSync(join(out, "no")), false);
+});
+
+test("an empty date or a missing name is no approval", () => {
+  for (const more of ["stage: final\napproved_at:", "stage: final\napproved_at: null\napproved_by: Sam", "stage: final\napproved_at: 2027-01-01"]) {
+    const draft = imported(note("post", "## Text\nWords.\n", more), content());
+    assert.deepEqual([draft.status, draft.approved_by], ["draft", null], more);
+  }
+  assert.equal(imported(note("post", "## Text\nWords.\n", "stage: final\napproved_at: 2027-01-01\napproved_by: Sam"), content()).approved_by, "Sam");
+});
+test("frontmatter ends only at a line of its own", () => {
+  const parsed = parseNote("---\ntitle: Taking stock---\nformat: post\n---\nBody\n", noteSchema, "a.md");
+  assert.deepEqual([parsed.data.title, parsed.data.format, parsed.body], ["Taking stock---", "post", "Body\n"]);
+});
+test("an approved draft is checked in any stage", () => {
+  const root = sampleBrand();
+  mkdirSync(join(root, "vault", "05-shot-material"), { recursive: true });
+  writeFileSync(join(root, "vault", "05-shot-material", "bad.yaml"), stringify({ title: "x", pillar: "Repair", format: "post", status: "approved", approved_by: "Sam", caption: "Short." }));
+  assert.ok(checkVault(root).some((p) => p.file === "vault/05-shot-material/bad.yaml"));
 });

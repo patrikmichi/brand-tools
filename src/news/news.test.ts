@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { change, sampleBrand } from "../testing/fixture.ts";
 import { feed } from "./feed.ts";
 import { news } from "./index.ts";
+import { collect } from "./collect.ts";
 import { stories, type Item } from "./stories.ts";
 
 const now = new Date("2026-12-30T12:00:00Z");
@@ -51,6 +52,25 @@ test("reads the sources of a brand and names the one that does not answer", asyn
     const found = await news(root);
     assert.deepEqual([found.reports, found.answered, found.sources, found.silent], [1, 1, 2, [{ name: "Silent", why: "500" }]]);
     assert.equal(found.stories[0]?.items[0]?.title, "A repair cafe opens");
+  } finally {
+    server.close();
+  }
+});
+
+test("a word with accents is found as a whole word, and an empty answer is an answer", async () => {
+  const bodies: Record<string, string> = {
+    "/feed.xml": `<rss><channel><item><title>Zimná údržba bicykla</title><link>https://a.example/1</link><pubDate>${new Date().toUTCString()}</pubDate></item><item><title>Preúdržba</title><link>https://a.example/2</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`,
+    "/quiet.xml": "<rss><channel></channel></rss>", "/hn": '{"hits":[]}', "/gh": '{"items":[]}', "/papers": "[]", "/page": "<html></html>", "/broken": '{"message":"no"}',
+  };
+  const server = createServer((request, response) => response.end(bodies[request.url ?? ""]));
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const url = (path: string) => `http://127.0.0.1:${(server.address() as { port: number }).port}${path}`;
+  try {
+    const source = (kind: "feed" | "hackernews" | "github" | "papers", path: string) => ({ name: path, kind, url: url(path) });
+    const since = new Date(Date.now() - 86_400_000);
+    assert.deepEqual((await collect({ ...source("feed", "/feed.xml"), only: ["údržba"] }, since)).map((i) => i.link), ["https://a.example/1"]);
+    for (const quiet of [source("feed", "/quiet.xml"), source("hackernews", "/hn"), source("github", "/gh"), source("papers", "/papers")]) assert.deepEqual(await collect(quiet, since), [], quiet.name);
+    for (const wrong of [source("feed", "/page"), source("hackernews", "/broken"), source("github", "/broken"), source("papers", "/broken")]) await assert.rejects(collect(wrong, since), wrong.kind);
   } finally {
     server.close();
   }
