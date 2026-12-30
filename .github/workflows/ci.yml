@@ -22,9 +22,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+        id: install
       - run: npm run typecheck
       - run: npm test
+      # Built and started also when the tests failed, so that one failure does not hide another.
       - run: npm run build
+        id: build
+        if: always() && steps.install.outcome == 'success'
       - run: node scripts/check-pack.ts
       - run: node scripts/start-servers.ts
+        if: always() && steps.build.outcome == 'success'
       - run: node dist/cli/main.js --version

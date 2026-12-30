@@ -38,7 +38,6 @@ async function draw(): Promise<string[]> {
   for (let share = 0.96; cut().length && share >= 0.48; share -= 0.04) slide.style.setProperty("--u", `calc(100cqw / ${units / share})`);
   const moment = 8 + Number(document.body.dataset.slide) * 1.7;
   frame.querySelectorAll<HTMLElement>("[data-field]").forEach((el) => own(el)(moment));
-  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   return cut();
 }
 

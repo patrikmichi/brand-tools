@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { writable } from "../brand/paths.ts";
 import { BrandError } from "../brand/problem.ts";
 import type { Look } from "../brand/repo.ts";
-import { launch, openPage } from "../render/browser.ts";
+import { drawer, openPage } from "../render/browser.ts";
 import type { Size } from "../schemas/formats.ts";
 import { climbs, crosswinds, part, plan, profile, type Points, type Spot } from "./route.ts";
 
@@ -63,27 +63,31 @@ export async function overlays(spots: Spot[], options: OverlayOptions): Promise<
     if (frames) writable(join(out, name));
   }
   mkdirSync(out, { recursive: true });
-  const browser = await launch();
+  const pictures = drawer();
   try {
     for (const [name, markup] of Object.entries(drawings)) {
       const source = join(work, `${name}.html`);
       writeFileSync(source, `${PAGE}<body>${markup}${SHOW}`);
-      const page = await openPage(browser, size.width, size.height);
-      const shot = async (file: string) => {
-        await page.screenshot({ path: writable(file) as `${string}.png`, omitBackground: true });
-        files.push(file);
-      };
-      await page.goto(pathToFileURL(source).href, { waitUntil: "load" });
-      await shot(join(out, `${name}.png`));
-      if (frames) mkdirSync(join(out, name), { recursive: true });
-      for (let i = 1; i <= frames; i++) {
-        await page.evaluate(`window.show(${i / frames})`);
-        await shot(join(out, name, `${String(i).padStart(4, "0")}.png`));
-      }
-      await page.close();
+      // Each frame of an animation adds to the time the drawing may take.
+      files.push(...await pictures.draw(`the ${name} of the route`, async (browser) => {
+        const page = await openPage(browser, size.width, size.height), shots: string[] = [];
+        const shot = async (file: string) => {
+          await page.screenshot({ path: writable(file) as `${string}.png`, omitBackground: true });
+          shots.push(file);
+        };
+        await page.goto(pathToFileURL(source).href, { waitUntil: "load" });
+        await shot(join(out, `${name}.png`));
+        if (frames) mkdirSync(join(out, name), { recursive: true });
+        for (let i = 1; i <= frames; i++) {
+          await page.evaluate(`window.show(${i / frames})`);
+          await shot(join(out, name, `${String(i).padStart(4, "0")}.png`));
+        }
+        await page.close();
+        return shots;
+      }, frames * 1_000));
     }
   } finally {
-    await browser.close();
+    await pictures.close();
     rmSync(work, { recursive: true, force: true });
   }
   return files;

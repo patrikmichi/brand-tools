@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
@@ -84,12 +84,12 @@ test("a video program is started only where it is, and never outside a Mac", () 
 const hello = `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } })}\n`;
 
 // What a client gets back to its first message, with `found` as the program of a video server.
-async function greet(found: string[] | null) {
+async function greet(found: string[] | null, after = 0) {
   const input = new PassThrough(), output = new PassThrough();
   let out = "";
   const answered = new Promise<void>((done) => output.on("data", (chunk: Buffer) => { out += chunk; if (out.includes("\n")) done(); }));
   const ended = serveApp("aftereffects", found, input, output);
-  input.write(hello);
+  setTimeout(() => input.write(hello), after);
   await answered;
   input.end();
   return { code: await ended, answer: JSON.parse(out) as { id: number; result: { capabilities: object; instructions?: string; serverInfo: { name: string } } } };
@@ -112,6 +112,13 @@ test("a program that cannot be installed or started leaves a server with no tool
   }
 });
 
+// A client may send its first message only after the program has turned out not to be there.
+test("a missing program leaves a server that still hears a later client", { timeout: 10_000 }, async () => {
+  const { code, answer } = await greet([join(temporary("app"), "ResolveMCP")], 1000);
+  assert.equal(code, 0);
+  assert.match(answer.result.instructions ?? "", /could not be started/);
+});
+
 test("a program that starts is what the client talks to", { timeout: 20_000 }, async () => {
   const real = `process.stdin.once("data", () => console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { capabilities: { tools: {} }, serverInfo: { name: "real" } } }))); process.stdin.on("end", () => process.exit(0));`;
   const { code, answer } = await greet([process.execPath, "-e", real]);
@@ -132,17 +139,22 @@ test("both clients start the servers with node, which needs no shell on any syst
   const { mcpServers } = JSON.parse(read(root, ".mcp.json")) as { mcpServers: Record<string, { command?: string; args?: string[] }> };
   for (const name of ["brand", "davinci_resolve", "aftereffects"]) {
     assert.equal(mcpServers[name]?.command, "node", name);
-    assert.deepEqual(mcpServers[name]?.args?.slice(0, 2), [".brand/mcp.mjs", pinned]);
-    assert.ok(read(root, ".codex/config.toml").includes(`[mcp_servers.${name}]\ncommand = "node"\nargs = ${JSON.stringify(mcpServers[name]?.args).replaceAll(",", ", ")}\n`), name);
+    assert.deepEqual([mcpServers[name]?.args?.[0], mcpServers[name]?.args?.[2]], ["-e", pinned]);
+    const codex = read(root, ".codex/config.toml").split(`[mcp_servers.${name}]\n`)[1] ?? "";
+    assert.deepEqual(JSON.parse(codex.match(/^command = ".*"\nargs = (\[.*\])$/m)?.[1] ?? "null"), mcpServers[name]?.args, name);
   }
 });
 
-test("the launcher hands its arguments to npx and ends as it does", { skip: process.platform === "win32" }, () => {
+// Both clients start a server in the folder they were opened in, which may be one inside the brand.
+test("the settings find the launcher from any folder of the brand, and it hands its arguments to npx", { skip: process.platform === "win32" }, () => {
   const root = make(), bin = temporary("bin");
-  writeFileSync(join(bin, "npx"), '#!/bin/sh\necho "$@"\nexit 3\n', { mode: 0o755 });
-  const run = spawnSync(process.execPath, [".brand/mcp.mjs", "pkg@1.0.0", "mcp", "--app", "aftereffects"], { cwd: root, env: { PATH: `${bin}:/usr/bin:/bin` }, encoding: "utf8", timeout: 10_000 });
-  assert.equal(run.stdout, "-y pkg@1.0.0 mcp --app aftereffects\n");
-  assert.equal(run.status, 3);
+  writeFileSync(join(bin, "npx"), '#!/bin/sh\npwd -P\necho "$@"\nexit 3\n', { mode: 0o755 });
+  const { args = [] } = (JSON.parse(read(root, ".mcp.json")) as { mcpServers: Record<string, { args?: string[] }> }).mcpServers.aftereffects ?? {};
+  for (const folder of [".", "strategy", "vault/00-inbox"].filter((f) => existsSync(join(root, f)))) {
+    const run = spawnSync(process.execPath, args, { cwd: join(root, folder), env: { PATH: `${bin}:/usr/bin:/bin` }, encoding: "utf8", timeout: 10_000 });
+    assert.equal(run.stdout, `${realpathSync(root)}\n-y ${PACKAGE}@${VERSION} mcp --app aftereffects\n`, `${folder}: ${run.stderr}`);
+    assert.equal(run.status, 3);
+  }
 });
 
 test("a link in place of MCP settings stops an update before any file changes", { skip: process.platform === "win32" }, () => {
@@ -178,5 +190,5 @@ test("a Chrome that cannot start is said in one sentence", { timeout: 60_000 }, 
   assert.equal(run.status, 1);
   const said = run.stderr.trim().split("\n").filter((line) => !line.includes("ExperimentalWarning"));
   assert.equal(said.length, 1, run.stderr);
-  assert.match(said[0] ?? "", /^Chrome did not start/);
+  assert.match(said[0] ?? "", /^Chrome did not start \(.+\): install Google Chrome again, or set CHROME to another Chrome or Chromium\. It said: .*bad option/);
 });

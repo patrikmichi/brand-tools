@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { PNG } from "pngjs";
+import type { Browser } from "puppeteer-core";
 import { FILES, loadFormats, loadLook } from "../brand/repo.ts";
 import { loadYaml } from "../brand/yaml.ts";
 import { buildPreview } from "../preview/build.ts";
@@ -14,7 +15,7 @@ import { contrast, hex } from "../check/color.ts";
 import { checkBrand } from "../check/index.ts";
 import { fieldProblems } from "../schemas/slides.ts";
 import { change, sampleBrand, temporary } from "../testing/fixture.ts";
-import { chromeCandidates, launch } from "./browser.ts";
+import { chromeCandidates, drawer, launch, openPage } from "./browser.ts";
 import { fonts } from "./fonts.ts";
 import { renderPosts } from "./render.ts";
 import { posts } from "./templates.ts";
@@ -33,6 +34,43 @@ test("every format gives a picture of exactly its size", async () => {
   for (const picture of pictures) {
     const wanted = formats[every.find((e) => e.name === picture.post)?.format ?? ""];
     assert.equal(size(picture.file), `${wanted?.width}×${wanted?.height}`);
+  }
+});
+
+// A page that is not in front gets no animation frames, so a picture that waits for one may never be done.
+test("a picture does not wait for an animation frame", { timeout: 60_000 }, async () => {
+  const root = sampleBrand();
+  writeFileSync(join(root, "visuals", "templates", "templates.ts"), 'export const draw = () => "<script>window.requestAnimationFrame = () => 0</script><h1>Still</h1>";\n');
+  const post = { name: "Still", format: "post", slides: [{ template: "mine", title: "Still" }] };
+  assert.equal((await renderPosts(root, [post], { out: temporary("out") })).length, 1);
+});
+
+const never = async (browser: Browser) => (await openPage(browser, 10, 10)).evaluate("new Promise(() => {})");
+
+test("a page that never answers is drawn again in a new Chrome", { timeout: 60_000 }, async () => {
+  const pictures = drawer(1000), used: Browser[] = [];
+  try {
+    const answer = await pictures.draw("Frozen, slide 1", async (browser) => {
+      used.push(browser);
+      return used.length === 1 ? never(browser) : (await openPage(browser, 10, 10)).evaluate("1 + 1");
+    });
+    assert.equal(answer, 2);
+    assert.equal(used.length, 2);
+    assert.notEqual(used[0], used[1]);
+    assert.equal(used[0]?.connected, false);
+  } finally {
+    await pictures.close();
+  }
+});
+
+test("a picture that never answers is given up after the second try, in one sentence", { timeout: 60_000 }, async () => {
+  const pictures = drawer(1000);
+  let tries = 0;
+  try {
+    await assert.rejects(pictures.draw("Frozen, slide 1", (browser) => (tries++, never(browser))), { name: "BrandError", message: "Frozen, slide 1: Chrome stopped answering, also after starting it again; close other programs and try once more" });
+    assert.equal(tries, 2);
+  } finally {
+    await pictures.close();
   }
 });
 

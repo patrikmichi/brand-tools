@@ -40,12 +40,18 @@ export function findChrome(): string {
   return found;
 }
 
+// The first line of what Chrome or the system said, without what Puppeteer writes around it.
+function reason(error: unknown): string {
+  const [head = "", said = ""] = String((error as Error).message).split("\nstderr:\n");
+  return (said.trim() || head.replace(/^Failed to launch the browser process:/, "").trim()).split("\n")[0] ?? "";
+}
+
 export async function launch(): Promise<Browser> {
   const executablePath = findChrome();
   try {
     return await puppeteer.launch({ executablePath, headless: /headless[-_]shell/.test(executablePath) ? "shell" : true, args: ["--no-sandbox", "--hide-scrollbars", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-  } catch {
-    throw new BrandError(`Chrome did not start (${executablePath}): install Google Chrome again, or set CHROME to another Chrome or Chromium`);
+  } catch (error) {
+    throw new BrandError(`Chrome did not start (${executablePath}): install Google Chrome again, or set CHROME to another Chrome or Chromium. It said: ${reason(error)}`);
   }
 }
 
@@ -55,4 +61,42 @@ export async function openPage(browser: Browser, width: number, height: number):
   await page.setRequestInterception(true);
   page.on("request", (request) => void (/^(file|data|blob):/.test(request.url()) ? request.continue() : request.abort()));
   return page;
+}
+
+const LIMIT = 30_000, LATE = Symbol("late");
+
+async function within<T>(work: Promise<T>, limit: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([work, new Promise<never>((_, late) => void (timer = setTimeout(late, limit, LATE)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// A frozen Chrome may not answer the request to close either.
+const discard = (browser: Browser) => within(browser.close(), 5_000).catch(() => void browser.process()?.kill("SIGKILL"));
+
+// Draws one picture after the other in one Chrome, so that the page drawn is the one in front. A picture that takes
+// longer than its limit, or loses Chrome, is drawn once more in a new one.
+export function drawer(limit = LIMIT) {
+  let browser: Browser | undefined;
+  const close = async () => {
+    const open = browser;
+    browser = undefined;
+    if (open) await discard(open);
+  };
+  const draw = async <T>(picture: string, take: (browser: Browser) => Promise<T>, more = 0): Promise<T> => {
+    for (let again = false; ; again = true) {
+      const used = (browser ??= await launch());
+      try {
+        return await within(take(used), limit + more);
+      } catch (error) {
+        if (error !== LATE && used.connected) throw error;
+        await close();
+        if (again) throw new BrandError(`${picture}: Chrome stopped answering, also after starting it again; close other programs and try once more`);
+      }
+    }
+  };
+  return { draw, close };
 }

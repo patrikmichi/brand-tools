@@ -1,7 +1,8 @@
-# Codex reads this file once you trust the folder.
+# Codex reads this file once you trust the folder. A server starts in the folder Codex was opened in, which may be one
+# inside the brand, so the code after -e looks upwards for .brand/mcp.mjs.
 [mcp_servers.brand]
 command = "node"
-args = [".brand/mcp.mjs", "%package%@%version%", "mcp"]
+args = ["-e", "let p=require('node:path'),r=process.cwd();while(!require('node:fs').existsSync(p.join(r,'.brand','mcp.mjs'))&&p.dirname(r)!==r)r=p.dirname(r);process.chdir(r);process.argv.splice(1,0,p.join(r,'.brand','mcp.mjs'));import(require('node:url').pathToFileURL(process.argv[1]))", "%package%@%version%", "mcp"]
 # The first start downloads the package.
 startup_timeout_sec = 180
 
@@ -10,10 +11,10 @@ url = "https://mcp.views.sk/mcp"
 
 [mcp_servers.davinci_resolve]
 command = "node"
-args = [".brand/mcp.mjs", "%package%@%version%", "mcp", "--app", "davinci_resolve"]
+args = ["-e", "let p=require('node:path'),r=process.cwd();while(!require('node:fs').existsSync(p.join(r,'.brand','mcp.mjs'))&&p.dirname(r)!==r)r=p.dirname(r);process.chdir(r);process.argv.splice(1,0,p.join(r,'.brand','mcp.mjs'));import(require('node:url').pathToFileURL(process.argv[1]))", "%package%@%version%", "mcp", "--app", "davinci_resolve"]
 startup_timeout_sec = 180
 
 [mcp_servers.aftereffects]
 command = "node"
-args = [".brand/mcp.mjs", "%package%@%version%", "mcp", "--app", "aftereffects"]
+args = ["-e", "let p=require('node:path'),r=process.cwd();while(!require('node:fs').existsSync(p.join(r,'.brand','mcp.mjs'))&&p.dirname(r)!==r)r=p.dirname(r);process.chdir(r);process.argv.splice(1,0,p.join(r,'.brand','mcp.mjs'));import(require('node:url').pathToFileURL(process.argv[1]))", "%package%@%version%", "mcp", "--app", "aftereffects"]
 startup_timeout_sec = 180

@@ -47,10 +47,8 @@ function relay(found: string[], input: Readable, output: Writable, heard: Buffer
     child.stdout.pipe(output, { end: false });
     input.on("data", forward).once("end", close);
     process.on("SIGINT", stop).on("SIGTERM", stop);
-    child.once("error", (error) => {
-      process.stderr.write(`${error.message}\n`);
-      end(1);
-    }).once("close", (code) => end(code ?? 1));
+    // A program that cannot be spawned gives both events; cleaning up twice would stop the input of what takes over.
+    child.once("error", (error) => process.stderr.write(`${error.message}\n`)).once("close", (code) => end(code === null || code < 0 ? 1 : code));
   });
 }
 

@@ -1,6 +1,7 @@
 // Starts the MCP servers of a new brand as a client without a shell does, with exactly the command and arguments of
 // .mcp.json and .codex/config.toml, and asks each to answer. The package comes from a tarball of this checkout, so that
-// the pinned version need not be published. Run it after the build.
+// the pinned version need not be published. Each is started in the folder of the brand and in one inside it, as a
+// person may open a client in either. Run it after the build.
 import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,9 +22,9 @@ function settings(): [string, string, Server][] {
   return [...Object.entries(claude).map(([name, server]): [string, string, Server] => ["Claude", name, server]), ...codex.map(([name, server]): [string, string, Server] => ["Codex", name, server])];
 }
 
-function greet({ command = "", args = [] }: Server): Promise<string> {
+function greet({ command = "", args = [] }: Server, cwd: string): Promise<string> {
   return new Promise((done, failed) => {
-    const child = spawn(command, args, { cwd: brand, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
     let out = "", errors = "", answer = "";
     const late = setTimeout(() => {
       child.kill();
@@ -54,11 +55,11 @@ try {
   npm(`install --no-save --ignore-scripts --no-audit --no-fund "${join(work, tarball)}"`, brand);
   const servers = settings().filter(([, , server]) => server.command);
   if (servers.length !== 6) throw new Error(`three servers for each client were expected, found ${servers.length}`);
-  for (const [client, name, server] of servers) {
-    const answered = await greet(server).catch((error: Error) => {
-      throw new Error(`${client}, ${name}: ${server.command} ${server.args?.join(" ")}: ${error.message}`);
+  for (const [client, name, server] of servers) for (const folder of [".", "strategy"]) {
+    const answered = await greet(server, join(brand, folder)).catch((error: Error) => {
+      throw new Error(`${client}, ${name}, in ${folder}: ${server.command} ${server.args?.join(" ")}: ${error.message}`);
     });
-    process.stdout.write(`${client}, ${name}: ${answered} answered\n`);
+    process.stdout.write(`${client}, ${name}, in ${folder}: ${answered} answered\n`);
   }
 } finally {
   rmSync(work, { recursive: true, force: true, maxRetries: 3 });

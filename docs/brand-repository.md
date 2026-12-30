@@ -22,7 +22,7 @@
 | `.agents/skills/`, `.claude/skills/` | the shared skills, written by `brand update`, and skills of the brand itself under other names |
 | `.brand-tools.json` | written by `brand update`: version and hashes of the shared skills; never changed by hand |
 | `.mcp.json`, `.codex/config.toml` | the MCP servers for Claude and Codex, with the version of the tools |
-| `.brand/mcp.mjs` | starts that version through `npx`, the same on macOS, Linux and Windows |
+| `.brand/mcp.mjs` | starts that version through `npx`, the same on macOS, Linux and Windows; the MCP settings find it from any folder of the brand |
 | `.claude/settings.json` | gives the servers time for their first download |
 | `.github/workflows/` | `brand check` on every change and a weekly pull request for a new version |
 | `AGENTS.md`, `CLAUDE.md`, `docs/` | how the assistant works here and the guide for a person |

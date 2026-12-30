@@ -1,5 +1,6 @@
 // Starts a version of the brand tools through npx, in the same way on macOS, Linux and Windows. Claude and Codex
-// start this file with node. On Windows npx is a script, which only cmd starts.
+// start servers in the folder they were opened in, so their settings run node with a line that looks upwards for this
+// file, goes to the folder of the brand and loads it. On Windows npx is a script, which only cmd starts.
 import { spawn } from "node:child_process";
 
 const [program, before] = process.platform === "win32" ? [process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", "npx"]] : ["npx", []];

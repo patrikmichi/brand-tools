@@ -46,7 +46,7 @@ With `--root <folder>` it serves every brand repository directly in that folder,
 
 ## A new brand
 
-The files of a new brand are in `template/`; a name that begins with `_` is written with a dot. Its MCP settings start `node .brand/mcp.mjs`, which runs the pinned version through `npx` on every system, also on Windows, where `npx` is a script. Its MCP settings start the version that wrote it, and `brand update` moves that version. `brand check` names what is left to fill in.
+The files of a new brand are in `template/`; a name that begins with `_` is written with a dot. Its MCP settings run `node`, which finds `.brand/mcp.mjs` from whatever folder of the brand the client was opened in; that file runs the pinned version through `npx` on every system, also on Windows, where `npx` is a script. Its MCP settings start the version that wrote it, and `brand update` moves that version. `brand check` names what is left to fill in.
 
 The video servers stand in the shared settings of every brand. Each starts the program's own server on a Mac that has the program and otherwise offers no tools, so nobody has to turn anything on and nothing fails on another computer.
 
