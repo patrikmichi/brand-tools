@@ -52,7 +52,8 @@ export async function renderPosts(root: string, list: Post[], { out, base = join
       await pictures.draw(slide, async (browser) => {
         const page = await openPage(browser, width, height);
         await page.goto(pathToFileURL(source).href, { waitUntil: "load" });
-        await page.waitForFunction("window.drawn !== undefined");
+        // By default the check itself waits for animation frames.
+        await page.waitForFunction("window.drawn !== undefined", { polling: 50 });
         const left = (await page.evaluate("window.drawn")) as string[];
         if (left.length) cut.push(`${slide} (${width}×${height}): shorten "${left[0]}"`);
         else await page.screenshot({ path: writable(job.file) as `${string}.png` });
