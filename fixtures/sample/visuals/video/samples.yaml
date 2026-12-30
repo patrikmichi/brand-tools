@@ -1,0 +1,7 @@
+list: { title: "3 small fixes", items: [Hinge, Zipper, Tap] }
+sum: { label: Cost, target: "30 euros", op: "÷", per: "3 years", targetTag: "30 €", perTag: "3 years", result: "10 €", unit: a year }
+advice: { label: Repair, hold: check the, words: [PLUG, FUSE, WIRE] }
+demo: { title: Lamp, second: check, rows: [Unplug, Open, Tighten], say: three steps and done }
+split: { headline: [Where it, breaks], say: look at the joint, word: HERE }
+depth: { setup: It starts with, payoff: PATIENCE, say: and one quiet hour }
+speech: { line: "check the plug before the lamp", key: plug }

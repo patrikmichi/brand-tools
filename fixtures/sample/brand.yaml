@@ -1,0 +1,10 @@
+format: 1
+name: Lantern Works
+slug: lantern-works
+kind: company
+languages: [en]
+timezone: Europe/London
+channels:
+  - { network: instagram, account: null }
+  - { network: linkedin, account: null }
+systems: [news, gpx]

@@ -1,0 +1,12 @@
+# Each is the sample brand with one change; `brand check` has to name this file and line.
+- { name: wrong version, file: brand.yaml, find: "format: 1", replace: "format: 2", line: 1, message: version }
+- { name: unknown time zone, file: brand.yaml, find: Europe/London, replace: Europe/Nowhere, line: 6, message: time zone }
+- { name: color in lower case, file: design/kit.yaml, find: 'accent: "#1F6F5C"', replace: 'accent: "#1f6f5c"', line: 8, message: "not a code" }
+- { name: text hard to read, file: design/kit.yaml, find: 'text: "#1C1B1A"', replace: 'text: "#D9D9D9"', line: 6, message: contrast }
+- { name: logo missing, file: design/kit.yaml, find: logos/on-dark.svg, replace: logos/gone.svg, line: 23, message: is not there }
+- { name: design names another font, file: design/design.md, find: "Body font: Inter.", replace: "Body font: Roboto.", line: 6, message: "body font is Roboto" }
+- { name: plan names no pillar, file: strategy/publishing.yaml, find: "pillar: Repair, format: carousel", replace: "pillar: Gardening, format: carousel", line: 3, message: no pillar }
+- { name: broken YAML, file: strategy/calendar.yaml, find: "weeks_ahead: 3 }", replace: "weeks_ahead: 3", line: 3, message: not valid YAML }
+- { name: good example breaks a rule, file: writing/examples.md, find: the door stopped talking., replace: the door was a miracle., line: 5, message: never }
+- { name: finished draft without its tag, file: vault/04-final-content/lamp.yaml, find: "hook: story\n", replace: "", line: 6, message: needs its hook }
+- { name: forbidden word in an approved draft, file: vault/04-final-content/lamp.yaml, find: ten quiet minutes, replace: one unbelievable move, line: 9, message: never }

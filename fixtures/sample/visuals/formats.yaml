@@ -1,0 +1,7 @@
+formats:
+  post: { width: 1080, height: 1350, use: feed post }
+  story: { width: 1080, height: 1920, use: story and Reel cover }
+  square: { width: 1080, height: 1080 }
+  wide: { width: 1920, height: 1080 }
+  thumbnail: { width: 1280, height: 720, use: YouTube thumbnail }
+  newsletter: { width: 1200, height: 630, use: newsletter header }

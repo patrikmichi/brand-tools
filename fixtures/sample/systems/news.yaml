@@ -1,0 +1,3 @@
+sources:
+  - { name: Example Gazette, kind: feed, url: "https://news.example.org/feed.xml" }
+pages: ["https://magazine.example.org"]

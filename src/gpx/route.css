@@ -1,0 +1,23 @@
+/* Slides about a route or a race. The units are those of render/post.css. */
+.box{position:relative;align-self:stretch;border:calc(var(--u)*1) solid color-mix(in srgb,var(--text) 40%,transparent);overflow:hidden}
+.pale .box{border-color:var(--p-box)}
+.slide .box>svg,.hill svg{position:absolute;inset:0;width:100%;height:100%}
+.slide .hot,.slide .road,.slide .edge{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.slide path.road{stroke:var(--p-route);stroke-width:calc(var(--u)*9)}.slide .edge{stroke:var(--p-edge);stroke-width:calc(var(--u)*18)}.slide .hot{stroke:var(--p-accent);stroke-width:calc(var(--u)*9)}
+.profile{height:calc(var(--u)*358);margin-top:auto!important}.story .profile{height:calc(var(--u)*520)}.profile .hot{stroke-width:calc(var(--u)*10)}
+.profile i{position:absolute;top:22%;bottom:17%;width:0;border-left:calc(var(--u)*2) dashed var(--line);--line:color-mix(in srgb,var(--p-route) 55%,transparent)}.profile i.climb{--line:color-mix(in srgb,var(--p-accent) 60%,transparent)}.profile i.start{border-left-style:solid;--line:var(--p-route)}.profile i.finish{border-left-style:solid;--line:var(--p-accent)}
+.profile i svg{position:absolute;bottom:calc(100% + var(--u)*8);left:calc(var(--u)*-22);width:calc(var(--u)*44)}.profile i.start svg{left:calc(var(--u)*-16)}
+.profile i path{stroke:var(--p-dark);stroke-width:calc(var(--u)*1.5);fill:var(--p-dark)}.profile .go,.profile .sprint{fill:var(--p-route)}.profile .cat{fill:var(--p-accent)}.profile .white{fill:var(--p-light)}
+.profile text{font:700 18px var(--p-body);text-anchor:middle;fill:var(--p-dark)}
+.ends{align-self:stretch;display:flex;justify-content:space-between;margin:calc(var(--u)*32) 0 calc(var(--u)*200)!important}.ends b{font-size:calc(var(--u)*32);line-height:1.2}.story .ends{margin-bottom:auto!important}
+.rows{margin-top:auto!important;margin-bottom:auto!important;color:var(--text);font-size:calc(var(--u)*48);display:grid;gap:calc(var(--u)*76)}
+.stars{display:flex;gap:calc(var(--u)*2);margin-bottom:calc(var(--u)*36)!important}.stars svg{width:calc(var(--u)*60);fill:var(--p-accent)}.stars .off{fill:currentColor;opacity:.14}
+.times .rows{gap:calc(var(--u)*56)}.times li{display:grid;grid-template-columns:calc(var(--u)*179) 1fr;align-items:baseline}.times li b{color:var(--p-light);font-size:calc(var(--u)*64);line-height:1.1;font-variant-numeric:tabular-nums}
+.map .text{margin-top:calc(var(--u)*34)!important}.map .box{flex:1;margin:calc(var(--u)*140) 0 calc(var(--u)*70)!important}.story .map .box{margin-block:calc(var(--u)*90) 0!important}
+.map .box i{position:absolute;width:calc(var(--u)*28);height:calc(var(--u)*28);margin:calc(var(--u)*-14)!important;border-radius:50%;background:var(--p-accent);box-shadow:0 0 0 calc(var(--u)*4) var(--p-edge);font-style:normal}
+.map .box b{position:absolute;top:calc(var(--u)*42);left:50%;translate:-50% 0;font-size:calc(var(--u)*32);line-height:1;white-space:nowrap}
+.wind path{fill:none;stroke:var(--p-light);stroke-width:calc(var(--u)*1.5);opacity:.09}.wind .gust{opacity:.4}.wind .loud{stroke:var(--p-accent);opacity:.9;stroke-width:calc(var(--u)*3)}
+.hill{position:relative;align-self:stretch;flex:1;margin:calc(var(--u)*230) 0 calc(var(--u)*220)!important}.story .hill{margin-block:calc(var(--u)*200)!important}
+.hill .fill{fill:url(#hill)}.hill .top{stop-color:var(--p-climb-edge)}.hill .low{stop-color:var(--p-dark)}.slide .hill .road{stroke:var(--p-climb);stroke-width:calc(var(--u)*12)}.hill .edge{stroke:var(--p-climb-edge);stroke-width:calc(var(--u)*20)}.hill .hot{stroke-width:calc(var(--u)*12)}
+.foot{margin-bottom:calc(var(--u)*95)!important}.foot b{font-size:calc(var(--u)*48);line-height:1.2}
+.cover .chips li{font-size:calc(var(--u)*25)}
