@@ -22,7 +22,8 @@ export function createServer(scope: Scope): McpServer {
       description: tool.description,
       inputSchema: z.strictObject({ ...which, ...tool.input }),
       outputSchema: tool.output,
-      annotations: { readOnlyHint: tool.reads, destructiveHint: false, openWorldHint: name === "news" },
+      // A tool that writes replaces files of the same name.
+      annotations: { readOnlyHint: tool.reads, destructiveHint: !tool.reads, openWorldHint: name === "news" },
     }, async (args: Record<string, unknown>) => {
       try {
         const { brand, ...rest } = args;

@@ -52,7 +52,8 @@ export const loadYaml = <S extends z.ZodType>(root: string, path: string, schema
   parseYaml(read(root, path), schema, shown(root, inside(root, path)));
 
 export function parseNote<S extends z.ZodType>(text: string, schema: S, file: string): Note<z.infer<S>> {
-  const parts = text.match(/^---\n([\s\S]*?)\n?---(?:\n|$)([\s\S]*)$/);
+  // The closing marker stands on a line of its own.
+  const parts = text.match(/^---\n(?:([\s\S]*?)\n)?---(?:\n|$)([\s\S]*)$/);
   const head = parts?.[1] ?? "", body = parts?.[2] ?? text;
   const bodyLine = parts ? text.slice(0, text.length - body.length).split("\n").length : 1;
   return { ...parseYaml(head, schema, file, parts ? 1 : 0), body, bodyLine };

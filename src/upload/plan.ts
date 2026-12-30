@@ -3,6 +3,7 @@ import { z } from "zod";
 
 // Only TLS, except towards the own computer.
 const address = z.url().refine((value) => {
+  if (!URL.canParse(value)) return false;
   const { protocol, hostname } = new URL(value);
   return protocol === "https:" || (protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(hostname));
 }, "an https address");
@@ -18,7 +19,7 @@ const multipart = z.strictObject({
   ...file,
   upload_id: z.string().min(1),
   part_size: z.number().int().positive(),
-  parts: z.array(z.strictObject({ number: z.number().int().min(1).max(10_000), url: address, headers })).min(1),
+  parts: z.array(z.strictObject({ number: z.number().int().min(1).max(10_000), url: address, headers })),
   complete: z.strictObject({ url: address, headers }).optional(),
 });
 

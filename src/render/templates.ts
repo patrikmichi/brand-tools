@@ -9,6 +9,8 @@ import type { Look } from "../brand/repo.ts";
 import type { Size } from "../schemas/formats.ts";
 import type { Scene } from "../schemas/kit.ts";
 import type { DraftSlide } from "../schemas/draft.ts";
+import { commonProblems, focusSchema } from "../schemas/slides.ts";
+import { fields } from "./fields.ts";
 import type { Post } from "../schemas/samples.ts";
 import { dash, drawnArrow, rule, strokeNames, strokes, type Stroke } from "./brush.ts";
 import type { Templates, Tools } from "./own.ts";
@@ -62,6 +64,7 @@ const act = (text?: string) => (text ? `<p class="action">${esc(text)}${arrow}</
 
 function body(slide: Slide, photo: string, wide: number, tall: number, room: number, pick: (picture: Picture) => string): string | undefined {
   const fill = (value: string, most: number, height: number, width: number) => big(value, most, height, width, room);
+  fields(slide);
   switch (slide.template) {
     case "hook": return `${chips(slide.chips)}<div class="main">${fill(slide.title, 148, 640 * tall, wide)}${slide.text ? `<p class="text">${esc(slide.text)}</p>` : ""}</div>`;
     case "point": return `${slide.number ? `<strong>${esc(slide.number)}</strong>` : ""}<div class="main${slide.number ? "" : " apart"}">${fill(slide.title, slide.number ? 104 : 140, 560, wide)}<p class="text">${esc(slide.text)}</p></div>`;
@@ -98,13 +101,18 @@ export function posts(brand: Look, post: Post, { root, base, size, extra }: Canv
   const type = brand.type, marker = brand.captions.mark === "marker", slanted = marker || brand.captions.mark === "italic", serif = brand.captions.key === "accent" && type.accent?.family;
   const wide = /condensed/i.test(type.heading.family ?? "") ? 0.52 : type.heading.weights.some((w) => w > 800) ? 0.66 : 0.58;
   const logo = (file: string | null) => (file ? `<img class="logo" alt="${esc(brand.name)}" src="data:image/svg+xml;base64,${readFileSync(inside(root, file, design)).toString("base64")}">` : `<b class="logo">${esc(brand.logo.wordmark)}</b>`);
+  // One folder after the other: a path that fits the first need not make sense counted from the second.
   const find = (file: string) => {
-    const full = [base, design].map((folder) => inside(root, file, folder)).find((f) => existsSync(f));
-    if (!full) throw new BrandError(`${post.name}: ${file} is not there, put it beside the posts or in design/`);
-    return full;
+    for (const folder of [base, design]) {
+      const full = inside(root, file, folder);
+      if (existsSync(full)) return full;
+    }
+    throw new BrandError(`${post.name}: ${file} is not there, put it beside the posts or in design/`);
   };
   const photo = ({ photo: file, focus }: Picture) => {
     if (!file) return ground;
+    // A picture of a pair brings its own position.
+    if (focus !== undefined && !focusSchema.safeParse(focus).success) throw new BrandError(`${post.name}: focus is a position such as "30% 20%"`);
     const full = find(file), kind = extname(full).slice(1).toLowerCase();
     return `<img alt=""${focus ? ` style="object-position:${esc(focus)}"` : ""} src="data:image/${kind === "png" || kind === "webp" ? kind : "jpeg"};base64,${readFileSync(full).toString("base64")}">`;
   };
@@ -119,7 +127,8 @@ export function posts(brand: Look, post: Post, { root, base, size, extra }: Canv
   const values = (name?: string) => {
     if (name && !series[name]) throw new BrandError(`${brand.slug} has no series ${name}: ${Object.keys(series).join(", ")}`);
     const accent = (name && series[name]) || c.accent || "#8A8A8A", glow = name ? accent : c.dark?.accent ?? light;
-    const on = contrast(dark, accent) >= contrast(light, accent) ? dark : light;
+    // The kit says what stands on its accent; on the color of a series it is the one that reads better.
+    const on = (!name && c.on_accent) || (contrast(dark, accent) >= contrast(light, accent) ? dark : light);
     // The accent as large type on the pale ground, or the next color of the kit that can be read there.
     const strong = [accent, c.primary, c.secondary].find((x) => x && contrast(x, bg) >= 3) ?? ink;
     const style = Object.entries({
@@ -137,13 +146,28 @@ export function posts(brand: Look, post: Post, { root, base, size, extra }: Canv
     const tools: Tools = { esc, title, chips, find, story, look: brand };
     // In YAML a comma ends an unquoted text inside braces and the rest becomes an empty field.
     for (const [key, value] of Object.entries(slide)) if (value === null) throw new BrandError(`${post.name}, slide ${i + 1}: put the text before "${key}" in quotes, it has a comma`);
+    const wrong = commonProblems(entry);
+    if (wrong.length) throw new BrandError(`${post.name}, slide ${i + 1}: ${wrong.join(", ")}`);
     const { accent, on, style } = values(slide.series ?? post.series);
     const plain: Slide["template"][] = ["pair", "stat", "point", "checklist", "offer"], scenic: Slide["template"][] = ["card", "spread", "hook", "news", "question", "cta", "statement", "point"];
     const tone = slide.tone ?? ((plain.includes(slide.template) || extra.some((t) => t.pale?.includes(slide.template))) && !(slide.template === "point" && slide.photo) ? "pale" : "dark"), more = post.carousel && i < post.slides.length - 1;
-    const onLight = tone === "pale" || (tone === "accent" && on === dark);
+    const onLight = tone === "pale" || (tone === "accent" && contrast(on, dark) < contrast(on, light));
     const scenery = tone === "dark" && scenic.includes(slide.template) && (slide.photo || !(ornament?.kind === "waves" && ornament.plain));
     // A brand's own template wins over a shared one of the same name.
-    const markup = extra.map((t) => t.draw(entry as DraftSlide, tools)).find((m) => m !== undefined) ?? body(slide, photo(slide), wide, tall * (wave ? 0.9 : 1), units(size) - 180, photo);
+    // The first template that takes the slide draws it; the ones after it are not run.
+    const drawn = () => {
+      try {
+        for (const template of extra) {
+          const made = template.draw(entry as DraftSlide, tools);
+          if (made !== undefined) return made;
+        }
+        return body(slide, photo(slide), wide, tall * (wave ? 0.9 : 1), units(size) - 180, photo);
+      } catch (error) {
+        if (!(error instanceof BrandError)) throw error;
+        throw new BrandError(`${post.name}, slide ${i + 1}: ${error.message}`);
+      }
+    };
+    const markup = drawn();
     if (markup === undefined) throw new BrandError(`${post.name}, slide ${i + 1}: ${brand.slug} has no template ${slide.template}`);
     const scale = type.heading.posts ?? 1, sized = markup.replace(/--size:([\d.]+)/g, (_, size: string) => `--size:${Math.round(Number(size) * scale)}`);
     const signed = brand.logo.on_posts !== false && !(story && brand.logo.on_covers === false);

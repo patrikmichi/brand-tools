@@ -26,6 +26,7 @@ test("in one brand: typed tools, hints and a rendered post", async () => {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), ["brief", "check", "draft", "gpx", "news", "plan", "render"]);
     assert.ok(tools.every((t) => t.inputSchema && t.outputSchema));
+    assert.deepEqual(tools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name).sort(), ["gpx", "render"]);
     assert.deepEqual(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).sort(), ["gpx", "render"]);
     const rendered = await call(client, "render", { file: "vault/04-final-content/lamp.yaml" });
     assert.equal(rendered.error, false, rendered.text);

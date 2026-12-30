@@ -6,26 +6,61 @@ import { open } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { BrandError } from "../brand/problem.ts";
 import { writable } from "../brand/paths.ts";
-import { isMultipart, type MultipartFile, type PlanFile, type UploadPlan } from "./plan.ts";
+import { isMultipart, type MultipartFile, type UploadPlan } from "./plan.ts";
 
 export interface Sent { path: string; sha256: string; size: number; upload_id?: string; parts?: { number: number; etag: string }[] }
 export interface Progress { path: string; sent: number; size: number }
 
-interface Entry { done: boolean; upload_id?: string | undefined; part_size?: number | undefined; etags: Record<string, string> }
+interface Entry { done: boolean; etags: Record<string, string> }
 type State = Record<string, Entry>;
 
-async function hash(file: string): Promise<string> {
+const digest = (data: Buffer) => createHash("sha256").update(data).digest("hex");
+const changed = (path: string) => new BrandError(`${path} changed while it was sent: run the upload again with a plan for the new file`);
+
+// The SHA-256 of the whole file and, for a part size, of every part, all from one reading.
+async function hashes(file: string, partSize?: number): Promise<{ whole: string; parts: string[] }> {
+  const whole = createHash("sha256"), parts: string[] = [];
+  let part = createHash("sha256"), filled = 0;
+  for await (const chunk of createReadStream(file) as AsyncIterable<Buffer>) {
+    whole.update(chunk);
+    for (let at = 0; partSize && at < chunk.length;) {
+      const piece = chunk.subarray(at, at + partSize - filled);
+      part.update(piece);
+      at += piece.length;
+      filled += piece.length;
+      if (filled === partSize) {
+        parts.push(part.digest("hex"));
+        part = createHash("sha256");
+        filled = 0;
+      }
+    }
+  }
+  if (filled) parts.push(part.digest("hex"));
+  return { whole: whole.digest("hex"), parts };
+}
+
+// The file as it is read, hashed on the way. The last piece leaves only when the whole is the file that was checked,
+// so a file that changed never arrives complete.
+async function* checked(file: string, path: string, sha256: string): AsyncGenerator<Buffer> {
   const sum = createHash("sha256");
-  for await (const chunk of createReadStream(file)) sum.update(chunk as Buffer);
-  return sum.digest("hex");
+  let held: Buffer | undefined;
+  for await (const chunk of createReadStream(file) as AsyncIterable<Buffer>) {
+    if (held) yield held;
+    sum.update(chunk);
+    held = chunk;
+  }
+  if (!held || sum.digest("hex") !== sha256) throw changed(path);
+  yield held;
 }
 
 // One request, tried again when the network or the server fails. An address that is refused is not tried again.
-async function send(url: string, method: "PUT" | "POST", body: Buffer | string, headers: Record<string, string> | undefined, name: string): Promise<Response> {
+async function send(url: string, method: "PUT" | "POST", body: Buffer | string | (() => AsyncIterable<Buffer>), headers: Record<string, string> | undefined, name: string): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     let failure: string;
     try {
-      const response = await fetch(url, { method, body: body as BodyInit, redirect: "error", ...(headers ? { headers } : {}), signal: AbortSignal.timeout(14 * 60_000) });
+      // A stream is read anew for every attempt.
+      const content = typeof body === "function" ? { body: body() as unknown as BodyInit, duplex: "half" } : { body: body as BodyInit };
+      const response = await fetch(url, { method, ...content, redirect: "error", ...(headers ? { headers } : {}), signal: AbortSignal.timeout(14 * 60_000) });
       if (response.ok) return response;
       const said = (await response.text()).slice(0, 200);
       if (response.status === 403) throw new BrandError(`${name}: the address was refused (403). It is valid for 15 minutes: ask the hub for new addresses and run the upload again. ${said}`);
@@ -33,6 +68,7 @@ async function send(url: string, method: "PUT" | "POST", body: Buffer | string, 
       if (response.status < 500 && response.status !== 429) throw new BrandError(`${name}: ${failure}`);
     } catch (error) {
       if (error instanceof BrandError) throw error;
+      if ((error as Error).cause instanceof BrandError) throw (error as Error).cause;
       failure = ((error as Error).cause as Error | undefined)?.message ?? (error as Error).message;
     }
     if (attempt === 3) throw new BrandError(`${name}: ${failure}. Run the upload again, what arrived is not sent twice`);
@@ -42,7 +78,7 @@ async function send(url: string, method: "PUT" | "POST", body: Buffer | string, 
 
 const escape = (text: string) => text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] as string);
 
-async function parts(entry: MultipartFile, file: string, known: Entry, save: () => void, report: (sent: number) => void): Promise<void> {
+async function parts(entry: MultipartFile, file: string, digests: string[], known: Entry, save: () => void, report: (sent: number) => void): Promise<void> {
   const count = Math.ceil(entry.size / entry.part_size), handle = await open(file, "r");
   try {
     for (const part of [...entry.parts].sort((a, b) => a.number - b.number)) {
@@ -50,7 +86,7 @@ async function parts(entry: MultipartFile, file: string, known: Entry, save: () 
       if (known.etags[part.number]) continue;
       const offset = (part.number - 1) * entry.part_size, buffer = Buffer.alloc(Math.min(entry.part_size, entry.size - offset));
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
-      if (bytesRead !== buffer.length) throw new BrandError(`${entry.path} changed while it was sent`);
+      if (bytesRead !== buffer.length || digest(buffer) !== digests[part.number - 1]) throw changed(entry.path);
       const response = await send(part.url, "PUT", buffer, part.headers, `${entry.path}, part ${part.number}`);
       const etag = response.headers.get("etag");
       if (!etag) throw new BrandError(`${entry.path}: the storage gave no ETag for part ${part.number}`);
@@ -72,12 +108,14 @@ async function parts(entry: MultipartFile, file: string, known: Entry, save: () 
 
 // `locate` turns a path of the plan into a file that may be sent.
 export async function upload(plan: UploadPlan, stateFile: string, locate: (path: string) => string, progress: (p: Progress) => void = () => {}): Promise<Sent[]> {
-  const files: [PlanFile, string][] = plan.files.map((entry) => [entry, locate(entry.path)]);
-  for (const [entry, file] of files) {
+  const files = plan.files.map((entry) => ({ entry, file: locate(entry.path), digests: [] as string[] }));
+  for (const item of files) {
+    const { entry, file } = item;
     if (!existsSync(file) || !statSync(file).isFile()) throw new BrandError(`${entry.path} is not there`);
     const { size } = statSync(file);
     if (size !== entry.size) throw new BrandError(`${entry.path} has ${size} bytes and the plan says ${entry.size}: ask the hub for new addresses for this file`);
-    const found = await hash(file);
+    const { whole: found, parts: digests } = await hashes(file, isMultipart(entry) ? entry.part_size : undefined);
+    item.digests = digests;
     if (found !== entry.sha256) throw new BrandError(`${entry.path} has the SHA-256 ${found} and the plan says ${entry.sha256}: it is not the file the plan was made for`);
   }
   const state: State = existsSync(stateFile) ? (JSON.parse(readFileSync(stateFile, "utf8")) as State) : {};
@@ -86,16 +124,15 @@ export async function upload(plan: UploadPlan, stateFile: string, locate: (path:
     renameSync(`${stateFile}.tmp`, stateFile);
   };
   const sent: Sent[] = [];
-  for (const [entry, file] of files) {
+  for (const { entry, file, digests } of files) {
     const multi = isMultipart(entry), report = (bytes: number) => progress({ path: entry.path, sent: bytes, size: entry.size });
-    let known = state[entry.sha256];
-    // Parts of another upload, or cut differently, are of no use.
-    if (!known || (multi && !known.done && (known.upload_id !== entry.upload_id || known.part_size !== entry.part_size))) {
-      known = state[entry.sha256] = { done: false, etags: {}, ...(multi ? { upload_id: entry.upload_id, part_size: entry.part_size } : {}) };
-    }
+    // What arrived is known by where it went: an upload and how it is cut, or an address without its signature,
+    // which is new in every plan.
+    const to = multi ? `${entry.upload_id} ${entry.part_size}` : new URL(entry.url).origin + new URL(entry.url).pathname;
+    const known = (state[`${entry.sha256} ${to}`] ??= { done: false, etags: {} });
     if (!known.done) {
-      if (multi) await parts(entry, file, known, save, report);
-      else await send(entry.url, "PUT", readFileSync(file), entry.headers, entry.path);
+      if (multi) await parts(entry, file, digests, known, save, report);
+      else await send(entry.url, "PUT", () => checked(file, entry.path, entry.sha256), { ...entry.headers, "content-length": String(entry.size) }, entry.path);
       known.done = true;
       save();
     }

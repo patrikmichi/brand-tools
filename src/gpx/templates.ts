@@ -1,5 +1,6 @@
 // Slides about a route or a race: previews with a profile, ratings, times, maps and climbs, drawn from points or from a GPX file.
 // Their colors are those of the kit.
+import { fields } from "../render/fields.ts";
 import type { Templates, Tools } from "../render/own.ts";
 import type { DraftSlide } from "../schemas/draft.ts";
 import { climbs, crosswinds, length, near, part, plan, profile, route, type Points } from "./route.ts";
@@ -79,6 +80,7 @@ function draw(entry: DraftSlide, tools: Tools): string | undefined {
   const slide = entry as unknown as Slide, { esc, title, chips, find, story, look } = tools;
   // Lines of air cross the map where the scene of the brand is wind, or where the wind is known.
   const windy = (from?: number) => (look.scene.field === "wind" || from !== undefined ? wind(from) : "");
+  if (["cover", "ratings", "times", "map", "climb"].includes(slide.template)) fields(slide);
   switch (slide.template) {
     case "cover": {
       const p = slide.profile && "gpx" in slide.profile ? stage(slide.profile, find) : slide.profile;

@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { inside } from "../brand/paths.ts";
 import { BrandError } from "../brand/problem.ts";
 import { FILES, loadLook } from "../brand/repo.ts";
 import { launch, findChrome } from "../render/browser.ts";
@@ -47,7 +48,14 @@ async function typefaces(root: string): Promise<Finding> {
 
 // The command signs in nowhere; the AI client does, when the brand names the server of the hub.
 function hub(root: string): Finding {
-  const named = [".mcp.json", join(".codex", "config.toml")].filter((file) => existsSync(join(root, file)) && /\bviews\b/.test(readFileSync(join(root, file), "utf8")));
+  const named = [".mcp.json", join(".codex", "config.toml")].filter((file) => {
+    try {
+      return /\bviews\b/.test(readFileSync(inside(root, file), "utf8"));
+    } catch {
+      // Not there, or a link that leads out of the brand: it is not read.
+      return false;
+    }
+  });
   return named.length
     ? ok("views", `named in ${named.join(" and ")}: sign in there from your AI client`)
     : { name: "views", state: "optional", detail: "the hub is not named for Claude or Codex", fix: "add the views server to .mcp.json and .codex/config.toml" };

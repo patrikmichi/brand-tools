@@ -34,7 +34,7 @@ before(async () => {
 });
 after(() => server.close());
 
-const video = randomBytes(2500), picture = randomBytes(300);
+const video = randomBytes(2500), picture = randomBytes(300), picture_bytes = picture;
 function setup() {
   const folder = temporary("upload");
   writeFileSync(join(folder, "video.mp4"), video);
@@ -104,4 +104,59 @@ test("brand upload sends a plan and prints what arrived", async () => {
   const { folder } = setup();
   const { stdout } = await promisify(execFile)(process.execPath, [join(import.meta.dirname, "..", "cli", "main.ts"), "upload", join(folder, "plan.json")]);
   assert.equal((JSON.parse(stdout) as unknown[]).length, 2);
+});
+
+test("the same bytes for two destinations are sent to each, and a new address of one is not", async () => {
+  const { plan, state, locate } = setup(), [first] = plan.files;
+  assert.ok(first && "url" in first);
+  const both: UploadPlan = { version: 1, files: [{ ...first, url: `${base}/one?signature=a` }, { ...first, url: `${base}/two?signature=a` }] };
+  requests.length = 0;
+  await upload(both, state, locate);
+  assert.deepEqual(requests, ["/one?signature=a", "/two?signature=a"]);
+  requests.length = 0;
+  await upload({ version: 1, files: [{ ...first, url: `${base}/one?signature=b` }] }, state, locate);
+  assert.deepEqual(requests, []);
+});
+
+test("a multipart upload with a new id is sent again", async () => {
+  const { plan, state, locate } = setup(), video = plan.files[1];
+  assert.ok(video && "parts" in video);
+  await upload({ version: 1, files: [video] }, state, locate);
+  requests.length = 0;
+  await upload({ version: 1, files: [{ ...video, upload_id: "u2" }] }, state, locate);
+  assert.equal(requests.length, 4);
+});
+
+test("when only the completion is left, a plan needs no part addresses", async () => {
+  const { plan, state, locate } = setup(), video = plan.files[1];
+  assert.ok(video && "parts" in video && video.complete);
+  failing = "/complete";
+  await assert.rejects(upload({ version: 1, files: [video] }, state, locate), /completion/);
+  failing = "";
+  requests.length = 0;
+  await upload(planSchema.parse({ version: 1, files: [{ ...video, parts: [] }] }), state, locate);
+  assert.deepEqual(requests, ["/complete"]);
+});
+
+test("a file that changes after it was checked is not sent as the checked one", async () => {
+  const { folder, plan, state, locate } = setup(), [picture, clip] = plan.files;
+  assert.ok(picture && "url" in picture && clip);
+  const change = (name: string, size: number) => () => writeFileSync(join(folder, name), randomBytes(size));
+  received.clear();
+  await assert.rejects(upload({ version: 1, files: [picture, clip] }, state, locate, change("video.mp4", 2500)), /changed/);
+  assert.deepEqual([...received.keys()], ["/picture"]);
+  const second = setup(), one = second.plan.files[0];
+  assert.ok(one && "url" in one);
+  writeFileSync(join(second.folder, "other.png"), picture_bytes);
+  received.clear();
+  const two: UploadPlan = { version: 1, files: [one, { ...one, path: "other.png", url: `${base}/other` }] };
+  await assert.rejects(upload(two, second.state, second.locate, () => writeFileSync(join(second.folder, "other.png"), randomBytes(300))), /changed/);
+  assert.equal(received.has("/other"), false);
+});
+
+test("a malformed address is a problem of the plan and is not repeated", () => {
+  const file = { path: "a", sha256: "0".repeat(64), size: 1 };
+  const result = planSchema.safeParse({ version: 1, files: [{ ...file, url: "not an address?secret=1" }] });
+  assert.equal(result.success, false);
+  assert.ok(!JSON.stringify(result.error?.issues).includes("secret"));
 });

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PNG } from "pngjs";
 import { renderPosts } from "../render/render.ts";
+import { gpx } from "./index.ts";
+import { plan, track } from "./route.ts";
 import { FIXTURES, sampleBrand, temporary } from "../testing/fixture.ts";
 
 const cli = join(import.meta.dirname, "..", "cli", "main.ts"), stage = join(FIXTURES, "stage.gpx");
@@ -34,4 +36,28 @@ test("a brand draws its route as posts in its own colors", async () => {
   ];
   const posts = ["post", "story"].map((format) => ({ name: format, format, slides }));
   assert.equal((await renderPosts(root, posts, { out: temporary("out") })).length, 10);
+});
+
+test("frames are not written into a folder that is a link", async () => {
+  const root = sampleBrand(), outside = temporary("outside"), out = join(root, "out");
+  cpSync(stage, join(root, "visuals", "stage.gpx"));
+  mkdirSync(out, { recursive: true });
+  symlinkSync(outside, join(out, "climb"), "junction");
+  await assert.rejects(gpx(join(root, "visuals", "stage.gpx"), { out, root, frames: 1 }), /is a link/);
+  assert.deepEqual(readdirSync(outside), []);
+  assert.equal(existsSync(join(out, "profile.png")), false);
+});
+
+const points = (from: number, to: number, lat = 48) => Array.from({ length: to - from }, (_, i) => `<trkpt lat="${lat}" lon="${17 + (from + i) * 0.001}"><ele>100</ele></trkpt>`).join("");
+
+test("parts of a track that are apart are refused, parts that join are one", () => {
+  assert.ok(track(`<trkseg>${points(0, 20)}</trkseg><trkseg>${points(20, 40)}</trkseg>`).length > 2);
+  assert.throws(() => track(`<trkseg>${points(0, 20)}</trkseg><trkseg>${points(200, 220)}</trkseg>`), /gap/);
+});
+
+test("a road that goes past its end and back keeps its turn", () => {
+  const spots = track(`<trkseg>${points(0, 40)}${Array.from({ length: 20 }, (_, i) => `<trkpt lat="48" lon="${17.039 - (i + 1) * 0.001}"><ele>100</ele></trkpt>`).join("")}</trkseg>`);
+  const flat = plan(spots, 1), line = flat.line(spots);
+  assert.equal(Math.max(...line.map((p) => p[0])), Math.max(...spots.map((p) => +flat.at(p)[0].toFixed(2))));
+  assert.equal(line.length, 3);
 });

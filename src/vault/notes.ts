@@ -38,12 +38,21 @@ function wiki(text: string, from: string, to: string): string {
   });
 }
 
+// A percent sign that begins no code is part of the name.
+const decoded = (path: string) => path.replace(/(%[0-9a-f]{2})+/gi, (codes) => {
+  try {
+    return decodeURI(codes);
+  } catch {
+    return codes;
+  }
+});
+
 // `[text](relative/path.md)`: `before` and `after` are where the file that holds the link was and is.
 function links(text: string, before: string, after: string, from: string, to: string): string {
   return text.replace(/(\]\()(<[^>\n]+>|[^)\s]+)(\s+"[^"\n]*")?\)/g, (whole, open: string, raw: string, title = "") => {
     const pointed = raw.startsWith("<") ? raw.slice(1, -1) : raw;
     if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(pointed)) return whole;
-    const [path = "", anchor] = pointed.split(/(?=#)/), target = posix.normalize(posix.join(posix.dirname(before), decodeURI(path)));
+    const [path = "", anchor] = pointed.split(/(?=#)/), target = posix.normalize(posix.join(posix.dirname(before), decoded(path)));
     if (target !== from && before === after) return whole;
     const next = posix.relative(posix.dirname(after), target === from ? to : target);
     return `${open}${encodeURI(next)}${anchor ?? ""}${title})`;
@@ -62,13 +71,16 @@ export function moveNote(root: string, file: string, stage: string): { from: str
   const notes = vaultFiles(root).map((f) => f.path).filter((p) => extname(p) === ".md");
   // Every note is looked at before anything moves, so that a link leading out stops the move as a whole.
   for (const note of notes) writable(inside(root, note));
+  // All new texts are made before the note moves, so that a failure leaves everything as it was.
+  const rewrites = notes.flatMap((before) => {
+    const after = before === from ? to : before, text = readFileSync(inside(root, before), "utf8");
+    const next = links(wiki(text, from, to), before, after, from, to);
+    return next === text ? [] : [{ after, next }];
+  });
   mkdirSync(dirname(inside(root, to)), { recursive: true });
   renameSync(inside(root, from), inside(root, to));
-  for (const before of notes) {
-    const after = before === from ? to : before, path = inside(root, after), text = readFileSync(path, "utf8");
-    const next = links(wiki(text, from, to), before, after, from, to);
-    if (next === text) continue;
-    writeFileSync(path, next);
+  for (const { after, next } of rewrites) {
+    writeFileSync(inside(root, after), next);
     changed.push(after);
   }
   return { from, to, changed };

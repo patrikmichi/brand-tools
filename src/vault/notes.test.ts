@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { vaultFiles } from "../check/vault.ts";
@@ -39,4 +39,12 @@ test("a new note keeps the words as said and overwrites nothing", () => {
   assert.throws(() => moveNote(root, first, "nowhere"), /no stage/);
   assert.throws(() => moveNote(root, "brand.yaml", "drafts"), /not in a stage/);
   assert.ok(waiting(root).some((w) => w.file === first && w.stage === "00-inbox"));
+});
+
+test("a percent sign in a link does not leave a move half done", () => {
+  const root = sampleBrand();
+  writeFileSync(join(root, "vault", "00-inbox", "sale.md"), "[offer](100%.md) and [door](door%2Emd) and [door](door.md)\n");
+  moveNote(root, "vault/00-inbox/door.md", "01-raw-ideas");
+  const text = readFileSync(join(root, "vault", "00-inbox", "sale.md"), "utf8");
+  assert.ok(text.includes("(100%.md)") && text.includes("[door](../01-raw-ideas/door.md)"), text);
 });

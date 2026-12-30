@@ -15,15 +15,16 @@ export const render: Command = {
   does: "pictures of posts or of a draft; the samples without a file",
   async run(args) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { out: { type: "string" }, brand: { type: "string" } } });
-    const root = brandRoot(values.brand), file = positionals[0] ? inside(root, resolve(positionals[0])) : join(root, FILES.samples);
+    const root = brandRoot(values.brand), file = inside(root, positionals[0] ? resolve(positionals[0]) : join(root, FILES.samples));
+    const out = values.out ? resolve(values.out) : inside(root, "out");
     // A draft is one post with its caption, a list is posts.
     if (!Array.isArray(parse(readFileSync(file, "utf8")))) {
-      const made = await produce(root, shown(root, file), resolve(values.out ?? join(root, "out")));
+      const made = await produce(root, shown(root, file), out);
       for (const path of [...made.files, ...made.pictures.map((p) => p.file)]) print(path);
       return 0;
     }
     const list = loadYaml(root, file, postsSchema).data;
-    for (const picture of await renderPosts(root, list, { out: resolve(values.out ?? join(root, "out")), base: dirname(file) })) print(picture.file);
+    for (const picture of await renderPosts(root, list, { out, base: dirname(file) })) print(picture.file);
     return 0;
   },
 };

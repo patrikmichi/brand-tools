@@ -25,7 +25,7 @@
 
 Stages: `00-inbox`, `01-raw-ideas`, `02-developed-ideas`, `03-drafts`, `04-final-content`, `05-shot-material`, `06-content-plan`, `07-archive`.
 
-A draft is finished when it lies in `04-final-content` or has `status: approved`. `hook` is one of `question`, `claim`, `number`, `story`, `how-to`, `other`; `cta` one of `none`, `comment`, `save`, `share`, `link`, `buy`.
+A draft is finished when it lies in `04-final-content` or has `status: approved`; an approved one is checked in every stage. A final note counts as approved only with both `approved_at` and `approved_by`. `hook` is one of `question`, `claim`, `number`, `story`, `how-to`, `other`; `cta` one of `none`, `comment`, `save`, `share`, `link`, `buy`.
 
 ## Results
 
@@ -42,7 +42,7 @@ A value that was not reported is `null`.
 
 ## Posts
 
-A post is a list of slides; each names a `template` and brings its texts. Shared templates: `hook`, `point`, `compare`, `checklist`, `statement`, `news`, `offer`, `question`, `cta`, `card`, `overlap`, `pair`, `spread`, `quote`, `stat`, and for routes and races `cover`, `ratings`, `times`, `map`, `climb` (with `gpx` naming a file, or points). The colors `support.route`, `route_edge`, `climb` and `climb_edge` of the kit draw them. In a title `*words*` are the key words and `~words~` get a brushed line. `tone` is `dark`, `pale` or `accent`; `photo` is looked for beside the posts file, then in `design/`; `series` picks a color of `colors.series`.
+A post is a list of slides; each names a `template` and brings its texts. Shared templates: `hook`, `point`, `compare`, `checklist`, `statement`, `news`, `offer`, `question`, `cta`, `card`, `overlap`, `pair`, `spread`, `quote`, `stat`, and for routes and races `cover`, `ratings`, `times`, `map`, `climb` (with `gpx` naming a file, or points). The colors `support.route`, `route_edge`, `climb` and `climb_edge` of the kit draw them. In a title `*words*` are the key words and `~words~` get a brushed line. `tone` is `dark`, `pale` or `accent`; `photo` is looked for beside the posts file, then in `design/`; `series` picks a color of `colors.series`. `focus` is a position such as `30% 20%`. A shared template needs its fields; `brand check` and `brand render` name a missing one. Colors of the kit are codes, color names or `rgb()`/`hsl()`; `colors.on_accent` is the text on the accent. A GPX file is one road: parts more than 200 m apart are refused.
 
 A picture is exactly the size of its format. Text that does not fit is made smaller; when it still does not fit, nothing is written for that slide and the command fails.
 

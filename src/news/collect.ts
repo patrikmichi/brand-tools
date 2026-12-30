@@ -17,7 +17,10 @@ export async function collect(source: Source, asked: Date): Promise<Item[]> {
     list.push({ title: `${r.full_name}: ${r.description ?? "no description"}`, link: r.html_url, date: new Date(r.created_at), votes: r.stargazers_count, note: `${r.stargazers_count} stars` });
   else for (const p of JSON.parse(text) as { title: string; publishedAt: string; paper: { id: string; upvotes: number } }[])
     list.push({ title: p.title, link: `https://huggingface.co/papers/${p.paper.id}`, date: new Date(p.publishedAt), votes: p.paper.upvotes, note: `${p.paper.upvotes} votes` });
-  if (!list.length) throw new Error("no items");
+  // A search that finds nothing has answered. A page that is no feed, or one whose items cannot be read, has not.
+  if (source.kind === "feed" && !list.length && (!/<(rss|feed|rdf:RDF)\b/i.test(text) || /<(item|entry)\b/i.test(text))) throw new Error("no items");
   // Titles of an API are data too and stay on one line.
-  return list.filter((x) => x.date >= since && (!source.only || source.only.some((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(x.title)))).map((x) => ({ ...x, title: plain(x.title), source: source.name, first: Boolean(source.first) })).filter((x) => URL.canParse(x.link));
+  // A word of `only` stands whole, also one that begins or ends with an accented letter.
+  const word = (w: string) => new RegExp(`(?<![\\p{L}\\p{N}_])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_])`, "iu");
+  return list.filter((x) => x.date >= since && (!source.only || source.only.some((w) => word(w).test(x.title)))).map((x) => ({ ...x, title: plain(x.title), source: source.name, first: Boolean(source.first) })).filter((x) => URL.canParse(x.link));
 }
