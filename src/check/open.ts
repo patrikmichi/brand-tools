@@ -17,7 +17,8 @@ export function openBrand(root: string): string[] {
 }
 
 export function openStrategy(root: string): string[] {
-  const empty = existsSync(inside(root, FILES.publishing)) && !loadPublishing(root).data.week.length;
+  const publishing = existsSync(inside(root, FILES.publishing)) ? loadPublishing(root).data : undefined;
+  const empty = publishing && !publishing.week.length && !publishing.event_days?.length;
   return [
     ...unwritten(root, [FILES.strategy, "strategy/audience.md", "strategy/pillars.md"]),
     ...(empty ? [`${FILES.publishing}: week, so nothing is planned`] : []),

@@ -231,3 +231,11 @@ test("a length header that agrees is sent once, and a header written with two sp
   assert.equal(sentHeaders.get("/picture")?.["x-meta"], "a, b");
   assert.equal(sentHeaders.get("/part3")?.["content-length"], "500");
 });
+
+test("a length header for the completion is refused before the first part is sent", async () => {
+  const { plan, state, locate } = setup(), [, second] = plan.files;
+  assert.ok(second && "parts" in second && second.complete);
+  requests.length = 0;
+  await assert.rejects(upload({ version: 1, files: [{ ...second, complete: { ...second.complete, headers: { "Content-Length": "10" } } }] }, state, locate), /content-length/);
+  assert.deepEqual(requests, []);
+});

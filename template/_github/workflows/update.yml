@@ -46,17 +46,21 @@ jobs:
           branch="brand-tools-$VERSION"
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
           remote() { git -c core.hooksPath=/dev/null -c "http.$GITHUB_SERVER_URL/.extraheader=$auth" "$@"; }
-          if remote ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then echo "$branch is there already"; exit 0; fi
-          git switch -c "$branch"
-          git add -A -- .brand-tools.json .mcp.json .codex .agents .claude
-          git -c core.hooksPath=/dev/null -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore: brand-tools $VERSION"
-          remote push origin "$branch"
+          if ! remote ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+            git switch -c "$branch"
+            git add -A -- .brand-tools.json .mcp.json .codex .agents .claude
+            git -c core.hooksPath=/dev/null -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore: brand-tools $VERSION"
+            remote push origin "$branch"
+          fi
           node --input-type=module <<'JS'
           const { TOKEN, VERSION, RESULT, GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME } = process.env;
-          const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls`, {
-            method: "POST",
-            headers: { authorization: `Bearer ${TOKEN}`, accept: "application/vnd.github+json" },
-            body: JSON.stringify({ title: `chore: brand-tools ${VERSION}`, head: `brand-tools-${VERSION}`, base: GITHUB_REF_NAME, body: `Version ${VERSION} of the tools and its shared skills. \`brand check\` ${RESULT} with it.` }),
-          });
-          if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+          const head = `brand-tools-${VERSION}`, pulls = `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls`;
+          const ask = async (url, init) => {
+            const response = await fetch(url, { ...init, headers: { authorization: `Bearer ${TOKEN}`, accept: "application/vnd.github+json" } });
+            if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+            return response.json();
+          };
+          // A branch can be there without its pull request, when opening it failed once.
+          if ((await ask(`${pulls}?state=open&head=${GITHUB_REPOSITORY.split("/")[0]}:${head}`)).length) console.log(`the pull request of ${head} is open`);
+          else await ask(pulls, { method: "POST", body: JSON.stringify({ title: `chore: brand-tools ${VERSION}`, head, base: GITHUB_REF_NAME, body: `Version ${VERSION} of the tools and its shared skills. \`brand check\` ${RESULT} with it.` }) });
           JS

@@ -22,7 +22,7 @@
 | `path` | relative to the brand, or absolute. The file must lie in the brand or in a folder named under `folders` in its `local.yaml`; without a brand, beside the plan |
 | `sha256`, `size` | of the whole file. Both are checked for every file before anything is sent |
 | `url` | one `PUT` with the whole file |
-| `headers` | sent as they are; only headers the address was signed with. A `content-length` must be the number of bytes of that request, else nothing is sent |
+| `headers` | sent as they are; only headers the address was signed with. A `content-length` must be the number of bytes of that request, and a completion may name none, else nothing is sent |
 | `upload_id`, `part_size`, `parts` | a multipart upload: part `n` is the bytes from `(n - 1) * part_size`, one `PUT` each |
 | `complete` | optional address of the S3 `CompleteMultipartUpload`, called with the ETags after the last part |
 

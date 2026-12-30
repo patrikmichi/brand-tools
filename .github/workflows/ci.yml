@@ -26,4 +26,5 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node scripts/check-pack.ts
+      - run: node scripts/start-servers.ts
       - run: node dist/cli/main.js --version

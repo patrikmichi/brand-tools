@@ -141,7 +141,9 @@ export async function upload(plan: UploadPlan, stateFile: string, locate: (path:
     if (isMultipart(entry) && Math.ceil(entry.size / entry.part_size) > 10_000) throw new BrandError(`${entry.path}: a part_size of ${entry.part_size} makes more than 10,000 parts: ask the hub for larger ones`);
     const { size } = statSync(file);
     if (size !== entry.size) throw new BrandError(`${entry.path} has ${size} bytes and the plan says ${entry.size}: ask the hub for new addresses for this file`);
-    // A wrong length of any address stops the run before the first byte leaves.
+    // A wrong length of any address stops the run before the first byte leaves. The length of a completion is that of a
+    // body made from what the storage answers, so a plan cannot name it.
+    if (isMultipart(entry) && Object.keys(entry.complete?.headers ?? {}).some((key) => key.toLowerCase() === "content-length")) throw new BrandError(`${entry.path}: the completion may not name a content-length: ask the hub for new addresses`);
     if (!isMultipart(entry)) signed(entry.headers, size, entry.path);
     else for (const part of entry.parts) if (part.number <= Math.ceil(size / entry.part_size)) signed(part.headers, Math.min(entry.part_size, size - (part.number - 1) * entry.part_size), `${entry.path}, part ${part.number}`);
     const { whole: found, parts: digests } = await hashes(file, isMultipart(entry) ? entry.part_size : block);

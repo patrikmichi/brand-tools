@@ -40,9 +40,13 @@ export function findChrome(): string {
   return found;
 }
 
-export function launch(): Promise<Browser> {
+export async function launch(): Promise<Browser> {
   const executablePath = findChrome();
-  return puppeteer.launch({ executablePath, headless: /headless[-_]shell/.test(executablePath) ? "shell" : true, args: ["--no-sandbox", "--hide-scrollbars", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  try {
+    return await puppeteer.launch({ executablePath, headless: /headless[-_]shell/.test(executablePath) ? "shell" : true, args: ["--no-sandbox", "--hide-scrollbars", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  } catch {
+    throw new BrandError(`Chrome did not start (${executablePath}): install Google Chrome again, or set CHROME to another Chrome or Chromium`);
+  }
 }
 
 export async function openPage(browser: Browser, width: number, height: number): Promise<Page> {

@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { checkBrand } from "../check/index.ts";
 import { buildPreview } from "../preview/build.ts";
 import { renderPosts } from "../render/render.ts";
 import { loadYaml } from "../brand/yaml.ts";
 import { postsSchema } from "../schemas/samples.ts";
-import { temporary } from "../testing/fixture.ts";
-import { command } from "../mcp/app.ts";
+import { change, temporary } from "../testing/fixture.ts";
+import { loadBrand } from "../brand/repo.ts";
+import { command, serveApp } from "../mcp/app.ts";
 import { PACKAGE, VERSION } from "../update/skills.ts";
 import { update } from "../update/update.ts";
 import { create } from "./new.ts";
@@ -79,13 +81,102 @@ test("a video program is started only where it is, and never outside a Mac", () 
   assert.deepEqual(command("aftereffects", "darwin", () => ["Adobe After Effects 2027"]), ["npx", "-y", "@patrikmichi/aftereffects-mcp"]);
 });
 
-test("without the program its server answers with no tools and ends with the client", async () => {
-  const child = spawn(process.execPath, [cli, "mcp", "--app", "davinci_resolve"], { stdio: ["pipe", "pipe", "inherit"] });
+const hello = `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } })}\n`;
+
+// What a client gets back to its first message, with `found` as the program of a video server.
+async function greet(found: string[] | null) {
+  const input = new PassThrough(), output = new PassThrough();
   let out = "";
-  const answered = new Promise<void>((done) => child.stdout.on("data", (chunk: Buffer) => { out += chunk; if (out.includes('"id":1')) done(); }));
-  child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } })}\n`);
+  const answered = new Promise<void>((done) => output.on("data", (chunk: Buffer) => { out += chunk; if (out.includes("\n")) done(); }));
+  const ended = serveApp("aftereffects", found, input, output);
+  input.write(hello);
   await answered;
-  assert.ok(!out.includes('"tools"'), out);
-  child.stdin.end();
-  assert.equal(await new Promise((done) => child.once("exit", done)), 0);
+  input.end();
+  return { code: await ended, answer: JSON.parse(out) as { id: number; result: { capabilities: object; instructions?: string; serverInfo: { name: string } } } };
+}
+
+test("without the program its server answers with no tools and ends with the client", { timeout: 10_000 }, async () => {
+  const { code, answer } = await greet(null);
+  assert.equal(code, 0);
+  assert.deepEqual(answer.result.capabilities, {});
+  assert.match(answer.result.instructions ?? "", /not set up/);
+});
+
+test("a program that cannot be installed or started leaves a server with no tools", { timeout: 20_000 }, async () => {
+  const gone = [process.execPath, "-e", "process.stdin.once('data', () => { process.stderr.write('npm error code E404'); process.exit(1); })"];
+  for (const found of [gone, [join(temporary("app"), "ResolveMCP")]]) {
+    const { code, answer } = await greet(found);
+    assert.equal(code, 0);
+    assert.deepEqual(answer.result.capabilities, {});
+    assert.match(answer.result.instructions ?? "", /could not be started/);
+  }
+});
+
+test("a program that starts is what the client talks to", { timeout: 20_000 }, async () => {
+  const real = `process.stdin.once("data", () => console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { capabilities: { tools: {} }, serverInfo: { name: "real" } } }))); process.stdin.on("end", () => process.exit(0));`;
+  const { code, answer } = await greet([process.execPath, "-e", real]);
+  assert.equal(code, 0);
+  assert.equal(answer.result.serverInfo.name, "real");
+});
+
+test("a slug that reads as a number, a truth or nothing stays text", () => {
+  for (const slug of ["123", "false", "null", "true"]) {
+    const root = create({ slug, folder: join(temporary("new"), slug) }).folder;
+    assert.equal(loadBrand(root).data.slug, slug);
+    assert.ok(!checkBrand(root).problems.some((p) => p.file === "brand.yaml"), slug);
+  }
+});
+
+test("both clients start the servers with node, which needs no shell on any system", () => {
+  const root = make(), pinned = `${PACKAGE}@${VERSION}`;
+  const { mcpServers } = JSON.parse(read(root, ".mcp.json")) as { mcpServers: Record<string, { command?: string; args?: string[] }> };
+  for (const name of ["brand", "davinci_resolve", "aftereffects"]) {
+    assert.equal(mcpServers[name]?.command, "node", name);
+    assert.deepEqual(mcpServers[name]?.args?.slice(0, 2), [".brand/mcp.mjs", pinned]);
+    assert.ok(read(root, ".codex/config.toml").includes(`[mcp_servers.${name}]\ncommand = "node"\nargs = ${JSON.stringify(mcpServers[name]?.args).replaceAll(",", ", ")}\n`), name);
+  }
+});
+
+test("the launcher hands its arguments to npx and ends as it does", { skip: process.platform === "win32" }, () => {
+  const root = make(), bin = temporary("bin");
+  writeFileSync(join(bin, "npx"), '#!/bin/sh\necho "$@"\nexit 3\n', { mode: 0o755 });
+  const run = spawnSync(process.execPath, [".brand/mcp.mjs", "pkg@1.0.0", "mcp", "--app", "aftereffects"], { cwd: root, env: { PATH: `${bin}:/usr/bin:/bin` }, encoding: "utf8", timeout: 10_000 });
+  assert.equal(run.stdout, "-y pkg@1.0.0 mcp --app aftereffects\n");
+  assert.equal(run.status, 3);
+});
+
+test("a link in place of MCP settings stops an update before any file changes", { skip: process.platform === "win32" }, () => {
+  const root = make(), config = join(root, ".codex", "config.toml"), old = (path: string) => read(root, path).replaceAll(`${PACKAGE}@${VERSION}`, `${PACKAGE}@0.0.1`);
+  writeFileSync(join(root, ".mcp.json"), old(".mcp.json"));
+  writeFileSync(join(root, "kept.toml"), old(".codex/config.toml"));
+  rmSync(config);
+  symlinkSync(join(root, "kept.toml"), config);
+  rmSync(join(root, ".claude", "skills", "save", "SKILL.md"));
+  assert.throws(() => update(root), /is a link/);
+  assert.match(read(root, ".mcp.json"), /@0\.0\.1/);
+  assert.ok(!existsSync(join(root, ".claude", "skills", "save", "SKILL.md")));
+});
+
+test("event days are a plan too", () => {
+  const root = make(), planned = () => checkBrand(root).open.some((o) => o.startsWith("strategy/publishing.yaml"));
+  assert.ok(planned());
+  change(root, "strategy/publishing.yaml", "week: []", "week: []\nevent_days: [{ when: the day before, pillar: rotate, format: post }]");
+  assert.ok(!planned());
+});
+
+test("output that nobody reads any more ends quietly", { timeout: 20_000 }, async () => {
+  const child = spawn(process.execPath, [cli, "check", make()], { stdio: ["ignore", "pipe", "pipe"] });
+  child.stdout.destroy();
+  let errors = "";
+  child.stderr.on("data", (chunk: Buffer) => { errors += chunk; });
+  assert.equal(await new Promise((done) => child.once("close", done)), 1);
+  assert.ok(!/EPIPE|\n\s+at /.test(errors), errors);
+});
+
+test("a Chrome that cannot start is said in one sentence", { timeout: 60_000 }, () => {
+  const run = spawnSync(process.execPath, [cli, "render", "--brand", make()], { encoding: "utf8", env: { ...process.env, CHROME: process.execPath } });
+  assert.equal(run.status, 1);
+  const said = run.stderr.trim().split("\n").filter((line) => !line.includes("ExperimentalWarning"));
+  assert.equal(said.length, 1, run.stderr);
+  assert.match(said[0] ?? "", /^Chrome did not start/);
 });

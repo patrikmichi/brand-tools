@@ -38,4 +38,10 @@ async function main([name, ...args]: string[]): Promise<number> {
   }
 }
 
+// A reader such as `head` may stop before all is said; what it did not take is not an error.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code !== "EPIPE") throw error;
+  });
+}
 process.exitCode = await main(process.argv.slice(2));

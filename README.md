@@ -26,7 +26,7 @@ brand check            # in a brand repository
 | `brand upload <plan.json>` | files to the addresses of a plan, with continuation ([format](docs/upload-plan.md)) |
 | `brand update [folder]` | writes the shared skills of this version; a file changed by hand is listed and stays |
 | `brand mcp [--root folder]` | the same functions as MCP tools over stdio |
-| `brand mcp --app davinci_resolve\|aftereffects` | the server of that program where it is installed on a Mac, else a server without tools |
+| `brand mcp --app davinci_resolve\|aftereffects` | the server of that program where it is installed on a Mac, else a server without tools, also when that server cannot be installed or started |
 
 Chrome is found where each system installs it; `CHROME` names another one. Fonts that have no files in the brand come from Google Fonts or the `css` address of the kit and are kept in the cache folder of the system (`BRAND_CACHE`).
 
@@ -46,7 +46,7 @@ With `--root <folder>` it serves every brand repository directly in that folder,
 
 ## A new brand
 
-The files of a new brand are in `template/`; a name that begins with `_` is written with a dot. Its MCP settings start the version that wrote it, and `brand update` moves that version. `brand check` names what is left to fill in.
+The files of a new brand are in `template/`; a name that begins with `_` is written with a dot. Its MCP settings start `node .brand/mcp.mjs`, which runs the pinned version through `npx` on every system, also on Windows, where `npx` is a script. Its MCP settings start the version that wrote it, and `brand update` moves that version. `brand check` names what is left to fill in.
 
 The video servers stand in the shared settings of every brand. Each starts the program's own server on a Mac that has the program and otherwise offers no tools, so nobody has to turn anything on and nothing fails on another computer.
 

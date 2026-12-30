@@ -1,7 +1,7 @@
 # Who this brand is. Every tool reads this file.
 format: 1 # version of the layout of this repository; do not change it
 name: %nameYaml%
-slug: %slug%
+slug: "%slug%"
 # person, company, faceless or avatar (an invented character)
 kind: null
 # The first one is the language of the texts.
