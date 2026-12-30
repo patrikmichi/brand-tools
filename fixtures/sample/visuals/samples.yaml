@@ -2,7 +2,7 @@
   format: post
   carousel: true
   slides:
-    - { template: hook, chips: [Repair], title: "The lamp that *would not* light", text: One screw, ten minutes. }
+    - { template: hook, chips: [Repair], title: "The lamp that *would not* light", text: "One screw, ten minutes." }
     - { template: point, number: "1", title: Pull the plug, text: Nothing is opened while it has power. }
     - { template: compare, before: { label: Before, text: A loose wire }, after: { label: After, text: A tight one } }
     - { template: checklist, title: What you need, items: [A screwdriver, A cloth, Good light] }

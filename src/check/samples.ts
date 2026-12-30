@@ -18,6 +18,8 @@ function posts(root: string): Problem[] {
     post.slides.forEach((slide, n) => {
       const lines = JSON.stringify(slide).match(/~[^~"]+~/g)?.length ?? 0;
       slides++;
+      // In YAML a comma ends an unquoted text inside braces and the rest becomes an empty field.
+      for (const [key, value] of Object.entries(slide)) if (value === null) problems.push(samples.problem([i, "slides", n], `put the text before "${key}" in quotes, it has a comma`));
       if (lines) brushed++;
       if (lines > 1) problems.push(samples.problem([i, "slides", n], "two brushed lines on one slide, one is the most"));
     });

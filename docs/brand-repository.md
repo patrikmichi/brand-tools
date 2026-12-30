@@ -24,3 +24,13 @@
 Stages: `00-inbox`, `01-raw-ideas`, `02-developed-ideas`, `03-drafts`, `04-final-content`, `05-shot-material`, `06-content-plan`, `07-archive`.
 
 A draft is finished when it lies in `04-final-content` or has `status: approved`. `hook` is one of `question`, `claim`, `number`, `story`, `how-to`, `other`; `cta` one of `none`, `comment`, `save`, `share`, `link`, `buy`.
+
+## Posts
+
+A post is a list of slides; each names a `template` and brings its texts. Shared templates: `hook`, `point`, `compare`, `checklist`, `statement`, `news`, `offer`, `question`, `cta`, `card`, `overlap`, `pair`, `spread`, `quote`, `stat`. In a title `*words*` are the key words and `~words~` get a brushed line. `tone` is `dark`, `pale` or `accent`; `photo` is looked for beside the posts file, then in `design/`; `series` picks a color of `colors.series`.
+
+A picture is exactly the size of its format. Text that does not fit is made smaller; when it still does not fit, nothing is written for that slide and the command fails.
+
+## Own templates
+
+`visuals/templates/templates.ts` (or `.mjs`, `.js`) exports `draw(slide, tools)`, which returns the markup of a slide or `undefined`, and optionally `pale`, the names of templates on the light ground. `tools` has `esc`, `title`, `chips`, `find`, `story` and `look`. Every `.css` file beside it is added to the page. This is code: it runs when pictures of this brand are drawn.

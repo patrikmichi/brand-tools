@@ -3,8 +3,10 @@ import { readFileSync } from "node:fs";
 import { BrandError } from "../brand/problem.ts";
 import { check } from "./check.ts";
 import { print, UsageError, warn, type Command } from "./command.ts";
+import { preview } from "./preview.ts";
+import { render } from "./render.ts";
 
-const commands: Record<string, Command> = { check };
+const commands: Record<string, Command> = { check, render, preview };
 
 const version = (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version;
 const help = () => ["usage: brand <command>", "", ...Object.values(commands).map((c) => `  ${c.usage.padEnd(52)} ${c.does}`)].join("\n");

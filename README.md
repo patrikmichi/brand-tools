@@ -12,6 +12,12 @@ brand check            # in a brand repository
 | Command | Does |
 |---|---|
 | `brand check [folder]` | formats of all files, text rules, colors and contrast |
+| `brand render [posts.yaml] [--out folder]` | pictures of the posts in the size of their format |
+| `brand preview [--out page.html] [--root folder]` | one self-contained page with samples, type and colors |
+
+Chrome is found where each system installs it; `CHROME` names another one. Fonts that have no files in the brand come from Google Fonts or the `css` address of the kit and are kept in the cache folder of the system (`BRAND_CACHE`).
+
+Rules of layout and motion: [docs/layout-rules.md](docs/layout-rules.md).
 
 The format of a brand repository: [docs/brand-repository.md](docs/brand-repository.md). A sample is in `fixtures/sample`.
 
@@ -21,5 +27,7 @@ The format of a brand repository: [docs/brand-repository.md](docs/brand-reposito
 npm ci
 npm run check    # types, tests, build
 ```
+
+`BRAND_KITS=<folder> node --test src/render/compare.test.ts` draws the samples of an earlier set of kits with their renderer (needs Bun) and with this one, and compares the pictures.
 
 The files of a brand are read as data. Its templates in `visuals/templates/` are code and run when its pictures are drawn.
