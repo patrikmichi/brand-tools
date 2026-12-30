@@ -2,7 +2,7 @@
 // stopped goes on where it was. Every file is checked against its size and SHA-256 before anything is sent.
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, type FileHandle } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { BrandError } from "../brand/problem.ts";
 import { writable } from "../brand/paths.ts";
@@ -17,13 +17,13 @@ type State = Record<string, Entry>;
 const digest = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 const changed = (path: string) => new BrandError(`${path} changed while it was sent: run the upload again with a plan for the new file`);
 
-// The SHA-256 of the whole file and, for a part size, of every part, all from one reading.
-async function hashes(file: string, partSize?: number): Promise<{ whole: string; parts: string[] }> {
+// The SHA-256 of the whole file and of every part of it, all from one reading.
+async function hashes(file: string, partSize: number): Promise<{ whole: string; parts: string[] }> {
   const whole = createHash("sha256"), parts: string[] = [];
   let part = createHash("sha256"), filled = 0;
   for await (const chunk of createReadStream(file) as AsyncIterable<Buffer>) {
     whole.update(chunk);
-    for (let at = 0; partSize && at < chunk.length;) {
+    for (let at = 0; at < chunk.length;) {
       const piece = chunk.subarray(at, at + partSize - filled);
       part.update(piece);
       at += piece.length;
@@ -39,18 +39,31 @@ async function hashes(file: string, partSize?: number): Promise<{ whole: string;
   return { whole: whole.digest("hex"), parts };
 }
 
-// The file as it is read, hashed on the way. The last piece leaves only when the whole is the file that was checked,
-// so a file that changed never arrives complete.
-async function* checked(file: string, path: string, sha256: string): AsyncGenerator<Buffer> {
-  const sum = createHash("sha256");
-  let held: Buffer | undefined;
-  for await (const chunk of createReadStream(file) as AsyncIterable<Buffer>) {
-    if (held) yield held;
-    sum.update(chunk);
-    held = chunk;
+const block = 1024 * 1024; // of a single file, checked and sent one at a time
+
+// The file in blocks, each held against its hash from the check before it leaves: no other bytes are ever sent,
+// whatever happens to the file meanwhile.
+async function* checked(file: string, path: string, size: number, digests: string[]): AsyncGenerator<Buffer> {
+  const handle = await open(file, "r");
+  try {
+    for (let offset = 0; offset < size; offset += block) {
+      yield await piece(handle, offset, Math.min(block, size - offset), digests[offset / block], path);
+    }
+  } finally {
+    await handle.close();
   }
-  if (!held || sum.digest("hex") !== sha256) throw changed(path);
-  yield held;
+}
+
+// `length` bytes from `offset`, only if they are the ones that were checked.
+async function piece(handle: FileHandle, offset: number, length: number, wanted: string | undefined, path: string): Promise<Buffer> {
+  const buffer = Buffer.alloc(length);
+  for (let filled = 0; filled < length;) {
+    const { bytesRead } = await handle.read(buffer, filled, length - filled, offset + filled);
+    if (!bytesRead) break;
+    filled += bytesRead;
+  }
+  if (digest(buffer) !== wanted) throw changed(path);
+  return buffer;
 }
 
 // One request, tried again when the network or the server fails. An address that is refused is not tried again.
@@ -84,9 +97,8 @@ async function parts(entry: MultipartFile, file: string, digests: string[], know
     for (const part of [...entry.parts].sort((a, b) => a.number - b.number)) {
       if (part.number > count) throw new BrandError(`${entry.path}: there is no part ${part.number} of ${count}`);
       if (known.etags[part.number]) continue;
-      const offset = (part.number - 1) * entry.part_size, buffer = Buffer.alloc(Math.min(entry.part_size, entry.size - offset));
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
-      if (bytesRead !== buffer.length || digest(buffer) !== digests[part.number - 1]) throw changed(entry.path);
+      const offset = (part.number - 1) * entry.part_size;
+      const buffer = await piece(handle, offset, Math.min(entry.part_size, entry.size - offset), digests[part.number - 1], entry.path);
       const response = await send(part.url, "PUT", buffer, part.headers, `${entry.path}, part ${part.number}`);
       const etag = response.headers.get("etag");
       if (!etag) throw new BrandError(`${entry.path}: the storage gave no ETag for part ${part.number}`);
@@ -114,7 +126,7 @@ export async function upload(plan: UploadPlan, stateFile: string, locate: (path:
     if (!existsSync(file) || !statSync(file).isFile()) throw new BrandError(`${entry.path} is not there`);
     const { size } = statSync(file);
     if (size !== entry.size) throw new BrandError(`${entry.path} has ${size} bytes and the plan says ${entry.size}: ask the hub for new addresses for this file`);
-    const { whole: found, parts: digests } = await hashes(file, isMultipart(entry) ? entry.part_size : undefined);
+    const { whole: found, parts: digests } = await hashes(file, isMultipart(entry) ? entry.part_size : block);
     item.digests = digests;
     if (found !== entry.sha256) throw new BrandError(`${entry.path} has the SHA-256 ${found} and the plan says ${entry.sha256}: it is not the file the plan was made for`);
   }
@@ -132,7 +144,7 @@ export async function upload(plan: UploadPlan, stateFile: string, locate: (path:
     const known = (state[`${entry.sha256} ${to}`] ??= { done: false, etags: {} });
     if (!known.done) {
       if (multi) await parts(entry, file, digests, known, save, report);
-      else await send(entry.url, "PUT", () => checked(file, entry.path, entry.sha256), { ...entry.headers, "content-length": String(entry.size) }, entry.path);
+      else await send(entry.url, "PUT", () => checked(file, entry.path, entry.size, digests), { ...entry.headers, "content-length": String(entry.size) }, entry.path);
       known.done = true;
       save();
     }

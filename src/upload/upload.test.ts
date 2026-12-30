@@ -160,3 +160,31 @@ test("a malformed address is a problem of the plan and is not repeated", () => {
   assert.equal(result.success, false);
   assert.ok(!JSON.stringify(result.error?.issues).includes("secret"));
 });
+
+test("a file replaced after the check never arrives complete with other bytes", async () => {
+  const original = randomBytes(3 * 1024 * 1024 + 17), small = randomBytes(64 * 1024);
+  // The end of the file alone differs: all before it may be on its way already.
+  const tail = Buffer.concat([original.subarray(0, -17), randomBytes(17)]);
+  for (const [name, first, other] of [
+    ["larger", small, randomBytes(small.length * 2)], ["same size", small, randomBytes(small.length)], ["smaller", small, randomBytes(small.length / 2)],
+    ["larger, long file", original, randomBytes(original.length + 100)], ["other end", original, tail],
+  ] as const) {
+    for (const multi of [false, true]) {
+      const folder = temporary("replaced"), file = join(folder, "clip.mp4"), part = Math.ceil(first.length / 2);
+      writeFileSync(join(folder, "first.png"), picture);
+      writeFileSync(file, first);
+      const meta = { path: "clip.mp4", sha256: sha(first), size: first.length };
+      const clip = multi ? { ...meta, upload_id: "u", part_size: part, parts: [1, 2].map((number) => ({ number, url: `${base}/replaced${number}` })), complete: { url: `${base}/complete` } } : { ...meta, url: `${base}/replaced` };
+      received.clear();
+      completed = "";
+      const plan: UploadPlan = { version: 1, files: [{ path: "first.png", sha256: sha(picture), size: picture.length, url: `${base}/picture` }, clip] };
+      await assert.rejects(upload(plan, join(folder, "state.json"), (path) => join(folder, path), () => writeFileSync(file, other)), /changed/, `${name}, ${multi ? "parts" : "single"}`);
+      for (const [url, body] of received) {
+        if (url === "/picture") continue;
+        const wanted = url === "/replaced" ? first : first.subarray(url.endsWith("1") ? 0 : part, url.endsWith("1") ? part : first.length);
+        assert.ok(body.equals(wanted), `${name}: ${url} arrived with other bytes`);
+      }
+      assert.equal(completed, "");
+    }
+  }
+});
