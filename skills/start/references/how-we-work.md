@@ -33,6 +33,7 @@ Holds for every shared skill of this brand.
 ## Tools
 
 - `brand <command>` in the folder of the brand. When the command is not found, run the package that `.mcp.json` starts under `brand` the same way, with `npx`. The MCP server `brand` offers `plan`, `brief`, `draft`, `check`, `render`, `news` and `gpx` as tools; use either.
+- **Words are never part of a command.** The shell changes or runs what stands in it: `$`, backticks and quotes. What a person said, a title or a text from a file goes into a file that you write directly, or into a tool of the server `brand`. Where a command needs a name or a path, put it between single quotes; when it has a single quote itself, use the tool or another name.
 - The hub is the MCP server `views`. When its tools are not there, say once that the hub is not connected and what therefore waits, offer the `start` skill, and do everything else.
 - Notes move between stages with `brand vault move`, which keeps links whole. Nothing is overwritten or deleted without asking.
 - The fields of every file are in [brand-repository.md](brand-repository.md). Change `strategy/`, `writing/` and `design/` only when the person asks for it.

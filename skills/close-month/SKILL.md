@@ -26,7 +26,7 @@ Read [how-we-work.md](../start/references/how-we-work.md) once per session.
 
    `null` means not reported. Never turn it into a zero, never fill it with a guess.
 2. **Compare the plan with what went out:** what was published, what was not and why. Only `published` in the hub or a link proves that something is out.
-3. **Look for reasons:** `brand plan --results <file>` gives the medians by pillar and format. Compare posts of the same network and format and a similar age. By hook, topic and call to action, call a group under five posts too small to tell. Say what is seen and what is only a guess; one good post proves nothing.
+3. **Look for reasons:** `brand plan --results '<file>'` gives the medians by pillar and format. Compare posts of the same network and format and a similar age. By hook, topic and call to action, call a group under five posts too small to tell. Say what is seen and what is only a guess; one good post proves nothing.
 4. **Ask the person** up to three questions: what felt right, what cost too much, what they want to try. Write down their answers as they said them.
 5. **Write** `vault/06-content-plan/lessons-<year-month>.md`:
 

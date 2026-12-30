@@ -8,7 +8,7 @@ description: Judge an idea or a text with reasons, a score and better lines. Use
 Read [how-we-work.md](../start/references/how-we-work.md) once per session.
 
 1. Read the saved text, the idea it comes from and its sources. Read `writing/writing.md`, `writing/examples.md` and `strategy/audience.md`.
-2. Run `brand draft <file>` for a draft. A rule that is broken is named first; it is no matter of taste.
+2. Run `brand draft '<file>'` for a draft. A newsletter goes through the list under "Newsletter" in [formats.md](../write/references/formats.md) by hand; the command does not read it. A rule that is broken is named first; it is no matter of taste.
 3. Read the text as the reader who does not know the author. When you wrote it yourself, give it to a fresh agent if your client has them, with the text and the files above, and without your reasons.
 4. Give points, each with the words of the text that earned or cost them:
 

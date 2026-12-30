@@ -47,7 +47,12 @@ Lengths come from the brief, never from here. A brand can have its own rules in 
   ```
 
 - One person writes to one person. A scene or a question first, then the thought, then what it means for the reader.
-- One link that matters. `brand draft` does not read this form: go through the rules of the brief by hand.
+- One link that matters.
+- `brand draft` and `brand render` do not read this form. Go through it by hand, before it is shown and again before it is sent:
+  - the header of `writing/writing.md`: language and address, `never`, `openings_not`, `endings_not`, the most words in a `sentence`, exclamation marks, emoji, the number of `sources`
+  - every claim from outside has its link in the text, and the page was opened
+  - `topic`, `hook`, `cta`, `subject` and `preview` are filled, and no `[NAME: …]` is left
+  - the questions at the end of the guide in `writing/writing.md`
 
 ## The same idea in another format
 

@@ -39,6 +39,6 @@ An idea is ready to write when a stranger to the author has a reason to read it.
    Two or three angles, each with the format it suits. The strongest first, and why.
    ```
 
-6. **Move the source** out of the inbox with `brand vault move <file> 01-raw-ideas`. Its words stay as they are.
+6. **Move the source** out of the inbox with `brand vault move '<file>' 01-raw-ideas`. Its words stay as they are.
 
 Tell the person each idea in one sentence, which one is strongest and why, and what is still open. When a thought does not fit the strategy, say so and leave the choice to them. Offer `write`.
