@@ -1,0 +1,62 @@
+# Once a week, opens a pull request for a new version of the tools with its shared skills.
+# Turn on Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+name: update tools
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: update-tools
+
+jobs:
+  update:
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Bring the newest version
+        id: tools
+        run: |
+          current=$(node -p "require('./.brand-tools.json').version")
+          latest=$(npm view %package% version)
+          if [ "$current" = "$latest" ]; then echo "up to date: $current"; exit 0; fi
+          npx -y "%package%@$latest" update
+          npx -y "%package%@$latest" check > "$RUNNER_TEMP/check.txt" 2>&1 && result=passes || result=fails
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      # A pull request opened with GITHUB_TOKEN starts no other workflow, so the result of the check is written into it.
+      - name: Open the pull request
+        if: steps.tools.outputs.version
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.tools.outputs.version }}
+          RESULT: ${{ steps.tools.outputs.result }}
+        run: |
+          branch="brand-tools-$VERSION"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          remote() { git -c core.hooksPath=/dev/null -c "http.$GITHUB_SERVER_URL/.extraheader=$auth" "$@"; }
+          if remote ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then echo "$branch is there already"; exit 0; fi
+          git switch -c "$branch"
+          git add -A -- .brand-tools.json .mcp.json .codex .agents .claude
+          git -c core.hooksPath=/dev/null -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore: brand-tools $VERSION"
+          remote push origin "$branch"
+          node --input-type=module <<'JS'
+          const { TOKEN, VERSION, RESULT, GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME } = process.env;
+          const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls`, {
+            method: "POST",
+            headers: { authorization: `Bearer ${TOKEN}`, accept: "application/vnd.github+json" },
+            body: JSON.stringify({ title: `chore: brand-tools ${VERSION}`, head: `brand-tools-${VERSION}`, base: GITHUB_REF_NAME, body: `Version ${VERSION} of the tools and its shared skills. \`brand check\` ${RESULT} with it.` }),
+          });
+          if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+          JS

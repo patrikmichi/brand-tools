@@ -1,0 +1,19 @@
+# Codex reads this file once you trust the folder.
+[mcp_servers.brand]
+command = "npx"
+args = ["-y", "%package%@%version%", "mcp"]
+# The first start downloads the package.
+startup_timeout_sec = 180
+
+[mcp_servers.views]
+url = "https://mcp.views.sk/mcp"
+
+[mcp_servers.davinci_resolve]
+command = "npx"
+args = ["-y", "%package%@%version%", "mcp", "--app", "davinci_resolve"]
+startup_timeout_sec = 180
+
+[mcp_servers.aftereffects]
+command = "npx"
+args = ["-y", "%package%@%version%", "mcp", "--app", "aftereffects"]
+startup_timeout_sec = 180

@@ -22,4 +22,4 @@ npm run check      # types, tests, build
 
 ## Layout
 
-`src/brand` loading, `src/schemas` file formats, `src/check`, `src/render`, `src/preview`, `src/plan`, `src/text`, `src/vault`, `src/news`, `src/gpx`, `src/mcp`, `src/upload`, `src/doctor`, `src/update` (the shared skills in a brand repository), `src/cli`. Shared skills: `skills/`. Formats: `docs/brand-repository.md`, `docs/upload-plan.md`.
+`src/brand` loading, `src/schemas` file formats, `src/check`, `src/render`, `src/preview`, `src/plan`, `src/text`, `src/vault`, `src/news`, `src/gpx`, `src/mcp`, `src/upload`, `src/doctor`, `src/update` (the shared skills in a brand repository), `src/new` and `template/` (a new brand), `src/cli`. Shared skills: `skills/`. Formats: `docs/brand-repository.md`, `docs/upload-plan.md`.

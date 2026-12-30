@@ -1,0 +1,9 @@
+# What goes out when. The hub shows the same plan.
+# false stops all planned slots without losing the plan.
+active: true
+# The networks the plan is for, such as [instagram]
+channels: []
+# The regular week, one line each. pillar is a pillar of strategy.md, or rotate (they take turns), or month (named under months).
+# format is reel, carousel, post or story. every: 2 means every second week.
+#   - { day: tue, time: "09:00", pillar: rotate, format: carousel }
+week: []

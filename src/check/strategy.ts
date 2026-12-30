@@ -5,6 +5,7 @@ import type { Problem } from "../brand/problem.ts";
 import { FILES, loadPublishing, loadStrategy, loadWriting } from "../brand/repo.ts";
 import { loadText, loadYaml, type Path } from "../brand/yaml.ts";
 import { accountsSchema, calendarSchema, topicsSchema } from "../schemas/strategy.ts";
+import { attempt } from "./attempt.ts";
 import { checkDraft, type Rules } from "./draft.ts";
 
 function plan(root: string, pillars: string[], guide: string): Problem[] {
@@ -37,12 +38,15 @@ function examples(root: string, rules: Rules): Problem[] {
   });
 }
 
+// Each file is looked at on its own, so that one that is not filled in hides nothing of the others.
 export function checkStrategy(root: string): Problem[] {
-  const writing = loadWriting(root), { pillars } = loadStrategy(root);
-  const problems: Problem[] = pillars.length ? [] : [{ file: FILES.strategy, line: 1, message: "has no pillar: each is a heading such as ### Name" }];
-  for (const [file, schema] of [[FILES.accounts, accountsSchema], [FILES.topics, topicsSchema], [FILES.calendar, calendarSchema]] as const) {
-    if (!existsSync(inside(root, file))) problems.push({ file, line: 1, message: "is missing" });
-    else loadYaml(root, file, schema);
-  }
-  return [...problems, ...plan(root, pillars, writing.body), ...examples(root, { writing: writing.data, pillars, topics: [] })];
+  const pillars = () => loadStrategy(root).pillars.length ? [] : [{ file: FILES.strategy, line: 1, message: "has no pillar: each is a heading such as ### Name" }];
+  const lists = ([[FILES.accounts, accountsSchema], [FILES.topics, topicsSchema], [FILES.calendar, calendarSchema]] as const).flatMap(([file, schema]) =>
+    existsSync(inside(root, file)) ? attempt(file, () => (loadYaml(root, file, schema), [])) : [{ file, line: 1, message: "is missing" }]);
+  return [
+    ...attempt(FILES.strategy, pillars),
+    ...lists,
+    ...attempt(FILES.publishing, () => plan(root, loadStrategy(root).pillars, loadWriting(root).body)),
+    ...attempt(FILES.writing, () => examples(root, { writing: loadWriting(root).data, pillars: loadStrategy(root).pillars, topics: [] })),
+  ];
 }

@@ -21,7 +21,14 @@
 | `systems/gpx.yaml` | `wind`, `profile_height` |
 | `.agents/skills/`, `.claude/skills/` | the shared skills, written by `brand update`, and skills of the brand itself under other names |
 | `.brand-tools.json` | written by `brand update`: version and hashes of the shared skills; never changed by hand |
+| `.mcp.json`, `.codex/config.toml` | the MCP servers for Claude and Codex, with the version of the tools |
+| `.claude/settings.json` | gives the servers time for their first download |
+| `.github/workflows/` | `brand check` on every change and a weekly pull request for a new version |
+| `AGENTS.md`, `CLAUDE.md`, `docs/` | how the assistant works here and the guide for a person |
+| `local.yaml` | folders of this computer, never in git; `local.example.yaml` shows the form |
 | `vault/<stage>/` | notes (`.md`) and drafts (`.yaml`); a finished draft has `topic`, `hook` and `cta` |
+
+A file that holds nothing but headings and comments says nothing yet, and `brand check` lists it as undecided.
 
 Stages: `00-inbox`, `01-raw-ideas`, `02-developed-ideas`, `03-drafts`, `04-final-content`, `05-shot-material`, `06-content-plan`, `07-archive`.
 

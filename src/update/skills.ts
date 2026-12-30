@@ -17,7 +17,10 @@ export const RECORD = ".brand-tools.json";
 
 const packaged = fileURLToPath(new URL("../..", import.meta.url));
 const manifest = JSON.parse(readFileSync(join(packaged, "package.json"), "utf8")) as { name: string; version: string };
-export const INSTALL = `npm install -g ${manifest.name}@latest`;
+export const PACKAGE = manifest.name, VERSION = manifest.version;
+export const INSTALL = `npm install -g ${PACKAGE}@latest`;
+// The MCP settings of a brand start the version that wrote its skills.
+export const PINNED = [".mcp.json", ".codex/config.toml"];
 
 export interface Shared { version: string; folder: string; files: Map<string, string> }
 

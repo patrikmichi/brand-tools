@@ -1,0 +1,13 @@
+# Who this brand is. Every tool reads this file.
+format: 1 # version of the layout of this repository; do not change it
+name: %nameYaml%
+slug: %slug%
+# person, company, faceless or avatar (an invented character)
+kind: null
+# The first one is the language of the texts.
+languages: [%languages%]
+timezone: %timezone%
+# Where the brand posts, one line each, such as: - { network: instagram, account: our-account }
+channels: []
+# Extra tools the brand uses: news, gpx.
+systems: [%systems%]

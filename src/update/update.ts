@@ -3,9 +3,21 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, wr
 import { dirname } from "node:path";
 import { inside, writable } from "../brand/paths.ts";
 import { BrandError } from "../brand/problem.ts";
-import { CLIENTS, compareSkills, hash, INSTALL, newer, RECORD, sharedSkills, type SkillRecord } from "./skills.ts";
+import { CLIENTS, compareSkills, hash, INSTALL, newer, PACKAGE, PINNED, RECORD, sharedSkills, type SkillRecord } from "./skills.ts";
 
 export interface Updated { version: string; folder: string; written: string[]; removed: string[]; kept: string[] }
+
+// Only the version is changed, so that whatever else a person wrote there stays.
+function pin(root: string, version: string): string[] {
+  const pinned = new RegExp(`(${PACKAGE}@)\\d+\\.\\d+\\.\\d+[\\w.+-]*`, "g");
+  return PINNED.filter((path) => {
+    const file = inside(root, path);
+    if (!existsSync(file)) return false;
+    const text = readFileSync(file, "utf8"), next = text.replace(pinned, `$1${version}`);
+    if (next !== text) writeFileSync(writable(file), next);
+    return next !== text;
+  });
+}
 
 const empty = (folder: string) => existsSync(folder) && !readdirSync(folder).length;
 
@@ -32,6 +44,7 @@ export function update(root: string, shared = sharedSkills()): Updated {
     removed.push(path);
     for (let folder = dirname(path); !CLIENTS.some((c) => c === folder) && empty(inside(root, folder)); folder = dirname(folder)) rmdirSync(inside(root, folder));
   }
+  written.push(...pin(root, shared.version));
   const text = `${JSON.stringify(next, null, 2)}\n`;
   if (!existsSync(target) || hash(readFileSync(target, "utf8")) !== hash(text)) writeFileSync(target, text);
   return { version: shared.version, folder: shared.folder, written, removed, kept: [...files, ...dropped].filter((f) => f.state === "changed").map((f) => f.path) };

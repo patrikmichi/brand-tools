@@ -9,8 +9,8 @@ export const check: Command = {
   run(args) {
     const { positionals } = parseArgs({ args, allowPositionals: true });
     const { problems, open } = checkBrand(brandRoot(positionals[0]));
-    if (open.length) print(`Undecided:\n${open.map((o) => `  ${o}`).join("\n")}`);
     for (const problem of problems) warn(format(problem));
+    if (open.length) print(`Undecided:\n${open.map((o) => `  ${o}`).join("\n")}`);
     print(problems.length ? `${problems.length} problems` : "no problems");
     return problems.length ? 1 : 0;
   },

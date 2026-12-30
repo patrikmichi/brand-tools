@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "brand": { "command": "npx", "args": ["-y", "%package%@%version%", "mcp"] },
+    "views": { "type": "http", "url": "https://mcp.views.sk/mcp" },
+    "davinci_resolve": { "command": "npx", "args": ["-y", "%package%@%version%", "mcp", "--app", "davinci_resolve"] },
+    "aftereffects": { "command": "npx", "args": ["-y", "%package%@%version%", "mcp", "--app", "aftereffects"] }
+  }
+}

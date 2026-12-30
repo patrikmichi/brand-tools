@@ -9,7 +9,8 @@
   "files": [
     "dist",
     "docs",
-    "skills"
+    "skills",
+    "template"
   ],
   "engines": {
     "node": ">=24"

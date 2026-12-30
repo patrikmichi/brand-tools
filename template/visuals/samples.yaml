@@ -1,0 +1,10 @@
+# Samples to look at the design: `brand render` draws them, `brand preview` shows them.
+# The texts only say what goes where. Replace them with your own.
+- name: First sample
+  format: post
+  slides:
+    - { template: hook, title: "The title of your *first post*", text: One sentence that says what the reader gets. }
+- name: Story sample
+  format: story
+  slides:
+    - { template: statement, text: One sentence worth stopping for. }

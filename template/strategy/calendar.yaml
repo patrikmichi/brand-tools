@@ -1,0 +1,4 @@
+# Seasons and events to be ready for, one line each. date is 2027-02-13, or 03-20 for every year.
+# weeks_ahead is how early the plan reminds you.
+#   - { name: an event, date: 2027-02-13, weeks_ahead: 4, note: what to do }
+events: []
