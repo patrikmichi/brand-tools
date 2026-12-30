@@ -188,3 +188,21 @@ test("a file replaced after the check never arrives complete with other bytes", 
     }
   }
 });
+
+test("a signed Content-Length in any spelling is sent once", async () => {
+  const { plan, state, locate } = setup(), [first] = plan.files;
+  assert.ok(first && "url" in first);
+  received.clear();
+  await upload({ version: 1, files: [{ ...first, headers: { "Content-Length": String(picture.length) } }] }, state, locate);
+  assert.ok(received.get("/picture")?.equals(picture));
+});
+
+test("more than 10,000 parts are refused before anything is read or sent", async () => {
+  const { folder, plan, state, locate } = setup(), video = plan.files[1];
+  assert.ok(video && "parts" in video);
+  writeFileSync(join(folder, "many.bin"), Buffer.alloc(20_000));
+  requests.length = 0;
+  // The hash is wrong: it is never computed.
+  await assert.rejects(upload({ version: 1, files: [{ ...video, path: "many.bin", size: 20_000, part_size: 1 }] }, state, locate), /10,000 parts/);
+  assert.deepEqual(requests, []);
+});

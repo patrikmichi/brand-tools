@@ -1,6 +1,7 @@
 // Finds brand repositories and reads their files through the schemas.
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { hex } from "../check/color.ts";
 import { brandSchema, type BrandFile } from "../schemas/brand.ts";
 import { formatsSchema, STANDARD_FORMATS, type Size } from "../schemas/formats.ts";
 import { kitSchema, type Kit } from "../schemas/kit.ts";
@@ -23,6 +24,7 @@ export const FILES = {
   examples: "writing/examples.md",
   formats: "visuals/formats.yaml",
   samples: "visuals/samples.yaml",
+  takes: "visuals/templates/templates.yaml",
   reels: "visuals/video/samples.yaml",
   news: "systems/news.yaml",
   gpx: "systems/gpx.yaml",
@@ -83,7 +85,17 @@ export function loadContent(root: string): Content {
 
 // The kit with the name of its brand, as templates and the preview page take it.
 export type Look = Kit & { name: string; slug: string; languages: string[] };
+// Colors come out as codes, which is what styles are cut from and contrast is measured on.
+const coded = <T>(value: T): T =>
+  (typeof value === "string" ? hex(value) : Array.isArray(value) ? value.map(coded) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, coded(v)])) : value) as T;
+
 export function loadLook(root: string): Look {
-  const { name, slug, languages } = loadBrand(root).data;
-  return { ...loadKit(root).data, name, slug, languages };
+  const { name, slug, languages } = loadBrand(root).data, kit = loadKit(root).data, { captions, ornament, scene } = kit;
+  return {
+    ...kit, name, slug, languages,
+    colors: coded(kit.colors),
+    captions: { ...captions, color: coded(captions.color), highlight: coded(captions.highlight), background: coded(captions.background) },
+    ornament: ornament?.kind === "waves" ? { ...ornament, on_dark: coded(ornament.on_dark), on_accent: coded(ornament.on_accent), on_light: coded(ornament.on_light) } : ornament,
+    scene: { ...scene, ...(scene.colors ? { colors: coded(scene.colors) } : {}), ...(scene.light ? { light: coded(scene.light) } : {}) },
+  };
 }

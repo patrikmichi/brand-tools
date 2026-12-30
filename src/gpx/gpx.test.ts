@@ -61,3 +61,10 @@ test("a road that goes past its end and back keeps its turn", () => {
   assert.equal(Math.max(...line.map((p) => p[0])), Math.max(...spots.map((p) => +flat.at(p)[0].toFixed(2))));
   assert.equal(line.length, 3);
 });
+
+test("a gap is found when the first point of a part cannot be read, and spaces around = are XML", () => {
+  const spaced = (from: number, to: number) => points(from, to).replaceAll('lat="', 'lat = "').replaceAll('lon="', 'lon\n= "');
+  assert.ok(track(`<trkseg>${spaced(0, 20)}</trkseg>`).length > 2);
+  assert.throws(() => track(`<trkseg>${points(0, 20)}</trkseg><trkseg><trkpt lat="x" lon="y"/>${points(200, 220)}</trkseg>`), /gap/);
+  assert.throws(() => track(`<trkseg>${points(0, 20)}</trkseg><trkseg>${spaced(200, 220)}</trkseg>`), /gap/);
+});

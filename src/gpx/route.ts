@@ -17,15 +17,19 @@ const around = <T>(list: T[], i: number, by: number, value: (item: T) => number)
 export function track(gpx: string): Spot[] {
   const raw: Spot[] = [];
   let first: [number, number] | undefined;
-  const found = gpx.split(/<\/?(?:trkseg|rte)\b[^>]*>/).flatMap((segment) => [...segment.matchAll(/<(trkpt|rtept)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g)].map((match, index) => ({ match, starts: index === 0 })));
-  for (const { match: [, , head = "", inner = ""], starts } of found) {
-    const lat = Number(head.match(/\blat=["']([^"']+)/)?.[1]), lon = Number(head.match(/\blon=["']([^"']+)/)?.[1]);
+  // A part begins with the first of its points that can be read.
+  let starts = true;
+  const found = gpx.split(/<\/?(?:trkseg|rte)\b[^>]*>/).flatMap((segment) => [...segment.matchAll(/<(trkpt|rtept)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g)].map((match, index) => ({ match, first: index === 0 })));
+  for (const { match: [, , head = "", inner = ""], first: opens } of found) {
+    starts ||= opens;
+    const lat = Number(head.match(/\blat\s*=\s*["']([^"']+)/)?.[1]), lon = Number(head.match(/\blon\s*=\s*["']([^"']+)/)?.[1]);
     const height = inner.match(/<ele>\s*([^<\s]+)/)?.[1], last = raw.at(-1);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     first ??= [lat, lon];
     const x = (lon - first[1]) * 111_320 * Math.cos((first[0] * Math.PI) / 180), y = (lat - first[0]) * 110_574;
     const apart = starts && last ? Math.hypot(x - last.x, y - last.y) : 0;
     if (apart > gap) throw new BrandError(`the GPX has a gap of ${(apart / 1000).toFixed(1)} km between two parts: export one continuous track`);
+    starts = false;
     const ele = height === undefined ? Number.NaN : Number(height), km = last ? last.km + Math.hypot(x - last.x, y - last.y) / 1000 : 0;
     if (!last || km > last.km) raw.push({ km, ele, x, y });
   }

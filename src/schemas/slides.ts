@@ -10,9 +10,9 @@ const point = z.tuple([number, number]);
 const list = z.array(text);
 const chips = list.optional();
 const side = z.looseObject({ label: text, text: words });
-const picture = z.looseObject({ photo: words.optional(), focus: words.optional() });
 
 export const focusSchema = z.string().regex(/^[\p{L}\p{N}%. -]+$/u, 'a position such as "30% 20%"');
+const picture = z.looseObject({ photo: words.optional(), focus: focusSchema.optional() });
 // What every slide can bring, also one of an own template: its name, its ground and its picture.
 const slideSchema = z.looseObject({
   template: z.string().regex(/^[\w-]+$/, "a template name of letters, numbers and dashes"),

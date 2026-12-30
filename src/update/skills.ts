@@ -47,7 +47,8 @@ export const hash = (text: string) => createHash("sha256").update(normal(text)).
 
 // Only files of skills, so that a record can never name another file of the brand. Every part of the path begins with a
 // letter, a number or a line, which leaves no room for `..` in any spelling.
-const isSkillFile = (path: string) => CLIENTS.some((client) => path.startsWith(`${client}/`) && path.slice(client.length + 1).split("/").every((part, _, all) => all.length > 1 && /^\w[\w.-]*$/.test(part)));
+export const isSkillName = (name: string) => name.split("/").every((part, _, all) => all.length > 1 && /^\w[\w.-]*$/.test(part));
+const isSkillFile = (path: string) => CLIENTS.some((client) => path.startsWith(`${client}/`) && isSkillName(path.slice(client.length + 1)));
 
 const recordSchema = z.strictObject({
   version: z.string().regex(/^\d+\.\d+\.\d+/),
@@ -82,6 +83,9 @@ function unlinked(root: string, path: string): string {
 }
 
 export function compareSkills(root: string, shared: Shared): Compared {
+  // What the record could not hold is not written: the next run would refuse the record.
+  const unfit = [...shared.files.keys()].filter((name) => !isSkillName(name));
+  if (unfit.length) throw new BrandError(`this version shares files that cannot be written: ${unfit.join(", ")}. A name has letters, numbers, dots, dashes and lines only`);
   const record = readRecord(root), used = loadBrand(root).data.systems;
   const unused = SYSTEMS.filter((name) => !used.includes(name)).map((name) => `${name}/`);
   const onDisk = (path: string) => {

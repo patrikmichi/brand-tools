@@ -69,7 +69,7 @@ async function family(name: string, weights: number[], spec: FontSource | undefi
     const slanted = /font-style:\s*italic/.test(block);
     if (!url || (!spec?.slants && slanted !== Boolean(spec?.italic))) continue;
     const data = (await download(url.startsWith("//") ? `https:${url}` : url)).toString("base64");
-    const range = block.match(/unicode-range:[\sU0-9A-Fa-f?+,-]+(?=[;}])/)?.[0];
+    const range = block.match(/unicode-range:[\sUu0-9A-Fa-f?+,-]+(?=[;}])/)?.[0];
     blocks.push(`@font-face{font-family:"${shown}";font-weight:${weight};${spec?.slants && slanted ? "font-style:italic;" : ""}${range ? `${range};` : ""}src:url(data:font/woff2;base64,${data}) format("woff2");font-display:swap}`);
   }
   if (!blocks.length) throw new BrandError(`${address} has no font files`);

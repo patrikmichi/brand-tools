@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { isSkillName } from "../src/update/skills.ts";
 
 export const HUBS = ["davinci", "aftereffects"] as const;
 export type Files = Map<string, string>;
@@ -83,7 +84,8 @@ export function faults(files: Files, forbidden: string[] = []): string[] {
     const has = (value: string) => [...FORBIDDEN, ...forbidden].filter((w) => value.toLowerCase().includes(w.toLowerCase()));
     const words = [...has(path).map((w) => `${path}: forbidden "${w}" in its name`), ...has(text).map((w) => `${path}: forbidden "${w}"`)];
     const links = [...text.matchAll(/`(\.{1,2}\/[^`\s]+)`|\]\(([^)#\s]+)[^)]*\)/g)].map((m) => (m[1] ?? m[2]) as string).filter((link) => !/^[a-z]+:/.test(link));
-    return [...words, ...links.filter((link) => !files.has(posix.join(posix.dirname(path), link))).map((link) => `${path}: ${link} is not there`)];
+    const name = isSkillName(path) ? [] : [`${path}: a name has letters, numbers, dots, dashes and lines only`];
+    return [...name, ...words, ...links.filter((link) => !files.has(posix.join(posix.dirname(path), link))).map((link) => `${path}: ${link} is not there`)];
   });
 }
 

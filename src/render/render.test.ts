@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
@@ -9,7 +10,9 @@ import { FILES, loadFormats, loadLook } from "../brand/repo.ts";
 import { loadYaml } from "../brand/yaml.ts";
 import { buildPreview } from "../preview/build.ts";
 import { postsSchema } from "../schemas/samples.ts";
+import { contrast, hex } from "../check/color.ts";
 import { checkBrand } from "../check/index.ts";
+import { fieldProblems } from "../schemas/slides.ts";
 import { change, sampleBrand, temporary } from "../testing/fixture.ts";
 import { chromeCandidates, launch } from "./browser.ts";
 import { fonts } from "./fonts.ts";
@@ -151,4 +154,52 @@ test("brand render does not read samples that lead outside", () => {
   const run = spawnSync(process.execPath, [join(import.meta.dirname, "..", "cli", "main.ts"), "render", "--brand", root], { encoding: "utf8" });
   assert.match(run.stderr, /leads outside/);
   assert.ok(!run.stderr.includes("unclosed"));
+});
+
+test("colors written as names, rgb() or hsl() are the same colors as their codes", () => {
+  for (const [written, code] of [["black", "#000000"], ["rgb(0, 0, 0)", "#000000"], ["hsl(0, 0%, 0%)", "#000000"], ["RebeccaPurple", "#663399"], ["rgb(255 0 0 / 50%)", "#FF000080"], ["hsl(120, 100%, 25%)", "#008000"], ["#fff", "#ffffff"]] as const) assert.equal(hex(written), code, written);
+  assert.equal(contrast("black", "white"), 21);
+  const logo = (on: string) => {
+    const root = sampleBrand();
+    change(root, "design/kit.yaml", 'accent: "#1F6F5C"', 'accent: "#F2E2A0"');
+    change(root, "design/kit.yaml", 'on_accent: "#FFFFFF"', `on_accent: ${on}`);
+    const [html = ""] = posts(loadLook(root), post({ template: "hook", title: "Hi", tone: "accent" })[0] as never, { root, base: root, size: { width: 1080, height: 1350 }, extra: [] });
+    return html.match(/<img class="logo"[^>]*>/)?.[0];
+  };
+  for (const on of ["black", '"rgb(0, 0, 0)"']) assert.equal(logo(on), logo('"#000000"'), on);
+});
+
+test("a font style keeps a range written in lower case", async () => {
+  const cache = temporary("cache"), address = "https://fonts.example/a.css", file = "https://fonts.example/a.woff2";
+  const keep = (url: string, body: string) => writeFileSync(join(cache, "fonts", createHash("sha256").update(url).digest("hex").slice(0, 24)), body);
+  mkdirSync(join(cache, "fonts"));
+  keep(address, `@font-face{font-family:'A';font-weight:400;src:url(${file});unicode-range: u+0100-024f}`);
+  keep(file, "x");
+  const before = process.env.BRAND_CACHE, root = sampleBrand(), look = loadLook(root), faces = new Map<string, string>();
+  process.env.BRAND_CACHE = cache;
+  try {
+    await fonts(root, { ...look, type: { ...look.type, body: look.type.heading }, fonts: { Inter: { css: address } } }, faces);
+  } finally {
+    if (before === undefined) delete process.env.BRAND_CACHE;
+    else process.env.BRAND_CACHE = before;
+  }
+  assert.match(faces.get("Inter") ?? "", /unicode-range: u\+0100-024f;/);
+});
+
+test("the own templates say which slides they take; without that the check leaves shared fields open", () => {
+  const root = sampleBrand(), folder = join(root, "visuals", "templates");
+  writeFileSync(join(root, "visuals", "samples.yaml"), "- name: Own\n  format: post\n  slides:\n    - { template: ratings, best: [A] }\n    - { template: checklist, title: All }\n");
+  writeFileSync(join(folder, "templates.ts"), 'export const pale = ["checklist"];\nexport const draw = (slide: { template: string }) => ({ ratings: "<h4>Own</h4>" })[slide.template];\n');
+  const unknown = checkBrand(root);
+  assert.deepEqual(unknown.problems, []);
+  assert.ok(unknown.open.some((o) => o.includes("templates.yaml")));
+  writeFileSync(join(folder, "templates.yaml"), "takes: [ratings]\n");
+  const known = checkBrand(root);
+  assert.match(known.problems.map((p) => p.message).join(), /^items:/);
+  assert.ok(!known.open.some((o) => o.includes("templates.yaml")));
+});
+
+test("check and render agree on the focus of a picture in a pair", () => {
+  const slide = { template: "pair", title: "Two", text: "x", photos: [{ photo: "a.png", focus: "30%, 20%" }, {}] };
+  assert.match(fieldProblems(slide).join(), /focus/);
 });

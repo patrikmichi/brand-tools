@@ -68,12 +68,14 @@ async function piece(handle: FileHandle, offset: number, length: number, wanted:
 
 // One request, tried again when the network or the server fails. An address that is refused is not tried again.
 async function send(url: string, method: "PUT" | "POST", body: Buffer | string | (() => AsyncIterable<Buffer>), headers: Record<string, string> | undefined, name: string): Promise<Response> {
+  // One spelling of each name, so that a header is never sent twice.
+  const signed = headers && Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]));
   for (let attempt = 1; ; attempt++) {
     let failure: string;
     try {
       // A stream is read anew for every attempt.
       const content = typeof body === "function" ? { body: body() as unknown as BodyInit, duplex: "half" } : { body: body as BodyInit };
-      const response = await fetch(url, { method, ...content, redirect: "error", ...(headers ? { headers } : {}), signal: AbortSignal.timeout(14 * 60_000) });
+      const response = await fetch(url, { method, ...content, redirect: "error", ...(signed ? { headers: signed } : {}), signal: AbortSignal.timeout(14 * 60_000) });
       if (response.ok) return response;
       const said = (await response.text()).slice(0, 200);
       if (response.status === 403) throw new BrandError(`${name}: the address was refused (403). It is valid for 15 minutes: ask the hub for new addresses and run the upload again. ${said}`);
@@ -124,6 +126,8 @@ export async function upload(plan: UploadPlan, stateFile: string, locate: (path:
   for (const item of files) {
     const { entry, file } = item;
     if (!existsSync(file) || !statSync(file).isFile()) throw new BrandError(`${entry.path} is not there`);
+    // S3 takes no more parts than this; each one is also hashed below.
+    if (isMultipart(entry) && Math.ceil(entry.size / entry.part_size) > 10_000) throw new BrandError(`${entry.path}: a part_size of ${entry.part_size} makes more than 10,000 parts: ask the hub for larger ones`);
     const { size } = statSync(file);
     if (size !== entry.size) throw new BrandError(`${entry.path} has ${size} bytes and the plan says ${entry.size}: ask the hub for new addresses for this file`);
     const { whole: found, parts: digests } = await hashes(file, isMultipart(entry) ? entry.part_size : block);
@@ -144,7 +148,7 @@ export async function upload(plan: UploadPlan, stateFile: string, locate: (path:
     const known = (state[`${entry.sha256} ${to}`] ??= { done: false, etags: {} });
     if (!known.done) {
       if (multi) await parts(entry, file, digests, known, save, report);
-      else await send(entry.url, "PUT", () => checked(file, entry.path, entry.size, digests), { ...entry.headers, "content-length": String(entry.size) }, entry.path);
+      else await send(entry.url, "PUT", () => checked(file, entry.path, entry.size, digests), { "content-length": String(entry.size), ...Object.fromEntries(Object.entries(entry.headers ?? {}).map(([key, value]) => [key.toLowerCase(), value])) }, entry.path);
       known.done = true;
       save();
     }

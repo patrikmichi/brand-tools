@@ -49,3 +49,5 @@ A picture is exactly the size of its format. Text that does not fit is made smal
 ## Own templates
 
 `visuals/templates/templates.ts` (or `.mjs`, `.js`) exports `draw(slide, tools)`, which returns the markup of a slide or `undefined`, and optionally `pale`, the names of templates on the light ground. `tools` has `esc`, `title`, `chips`, `find`, `story` and `look`. Every `.css` file beside it is added to the page. This is code: it runs when pictures of this brand are drawn.
+
+`visuals/templates/templates.yaml` names the slides that `draw` takes, such as `takes: [ratings, poster]`. `brand check` does not run the code: it checks the fields of shared templates for every other name. Without the file, a brand with template code gets no such check, and `brand check` says so.

@@ -8,7 +8,7 @@ import { gpxSchema, newsSchema } from "../schemas/systems.ts";
 import { checkSkills, RECORD } from "../update/skills.ts";
 import { attempt } from "./attempt.ts";
 import { checkKit } from "./kit.ts";
-import { checkSamples } from "./samples.ts";
+import { checkSamples, openSamples } from "./samples.ts";
 import { checkStrategy } from "./strategy.ts";
 import { checkVault } from "./vault.ts";
 
@@ -29,6 +29,10 @@ export function checkBrand(root: string): Result {
     open = found.open;
     return found.problems;
   };
+  const samples = () => {
+    open.push(...openSamples(root));
+    return checkSamples(root);
+  };
   const skills = () => {
     const found = checkSkills(root);
     open.push(...found.open);
@@ -39,7 +43,7 @@ export function checkBrand(root: string): Result {
     ...attempt(FILES.formats, () => (loadFormats(root), [])),
     ...attempt(FILES.kit, kit),
     ...attempt(FILES.strategy, () => checkStrategy(root)),
-    ...attempt(FILES.samples, () => checkSamples(root)),
+    ...attempt(FILES.samples, samples),
     ...attempt(FILES.brand, () => systems(root)),
     ...attempt(RECORD, skills),
     // The drafts are held against the files above, so they wait until those can be read.

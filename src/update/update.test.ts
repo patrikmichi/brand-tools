@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, 
 import { dirname, join, posix } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
+import { faults } from "../../scripts/sync-video-skills.ts";
 import { checkBrand } from "../check/index.ts";
 import { change, sampleBrand } from "../testing/fixture.ts";
 import { CLIENTS, hash, RECORD, sharedSkills, type Shared } from "./skills.ts";
@@ -166,4 +167,12 @@ test("the way of a newsletter works with the commands it names", () => {
   const run = spawnSync(process.execPath, [cli, "brief", "--pillar", "Repair", "--topic", "lamps"], { encoding: "utf8", cwd: root });
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /How Lantern Works writes/);
+});
+
+test("a file name the record cannot hold is refused before anything is written", () => {
+  const root = sampleBrand();
+  assert.throws(() => update(root, version("1.0.0", { "write/SKILL.md": "one\n", "write/frame review.md": "one\n" })), /frame review\.md/);
+  assert.equal(existsSync(join(root, CLIENTS[0])), false);
+  assert.equal(existsSync(join(root, RECORD)), false);
+  assert.match(faults(new Map([["davinci/references/frame review.md", "x"]])).join(), /frame review\.md/);
 });

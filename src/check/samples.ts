@@ -1,6 +1,6 @@
 // Checks visuals/: formats, sample posts, the rules of brushed lines and the sample speech of the reels.
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { z } from "zod";
 import { inside } from "../brand/paths.ts";
 import type { Problem } from "../brand/problem.ts";
 import { FILES, loadFormats } from "../brand/repo.ts";
@@ -11,12 +11,22 @@ import { commonProblems, fieldProblems } from "../schemas/slides.ts";
 import { countWords } from "./draft.ts";
 import { weak } from "./words.ts";
 
-// What is wrong with a slide. A brand's template may take a built-in name over with fields of its own; its code is not
-// run here, so a name that stands quoted in that code is left to `brand render`.
+const takesSchema = z.strictObject({ takes: z.array(z.string().min(1)) });
+
+// The slides the own template draws, as templates.yaml says: it may give a shared name fields of its own.
+// Without that file it is not known for a brand with template code, which is not run here.
+function takes(root: string): string[] | undefined {
+  if (existsSync(inside(root, FILES.takes))) return loadYaml(root, FILES.takes, takesSchema).data.takes;
+  return templateFiles(root).some((f) => /\/templates\.(ts|mjs|js)$/.test(f)) ? undefined : [];
+}
+
+export const openSamples = (root: string): string[] =>
+  takes(root) ? [] : [`${FILES.takes}: not there, so the fields of shared templates are not checked. Name the slides the own template draws under takes`];
+
+// What is wrong with a slide.
 export function slideChecker(root: string): (slide: Record<string, unknown>) => string[] {
-  const code = templateFiles(root).filter((f) => !f.endsWith(".css")).map((f) => readFileSync(join(root, f), "utf8")).join("");
-  const taken = (name: string) => ['"', "'", "`"].some((quote) => code.includes(`${quote}${name}${quote}`));
-  return (slide) => [...commonProblems(slide), ...(taken(String(slide.template)) ? [] : fieldProblems(slide))];
+  const own = takes(root);
+  return (slide) => [...commonProblems(slide), ...(!own || own.includes(String(slide.template)) ? [] : fieldProblems(slide))];
 }
 
 function posts(root: string): Problem[] {
