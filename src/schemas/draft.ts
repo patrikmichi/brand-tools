@@ -10,14 +10,15 @@ export type Stage = (typeof STAGES)[number];
 const slide = z.looseObject({ template: z.string().min(1) });
 // A line of a Reel. `big` is the word of `say` that stands large, `shot` what is seen.
 const line = z.strictObject({ say: z.string(), big: z.string().optional(), shot: z.string().optional() });
-export const tagFields = { topic: z.string().min(1).optional(), hook: z.enum(HOOKS).optional(), cta: z.enum(CTAS).optional() };
 
 export const draftSchema = z.strictObject({
   title: z.string(),
   pillar: z.string().min(1),
   format: z.enum(FORMAT_KINDS),
   series: z.string().optional(),
-  ...tagFields,
+  topic: z.string().min(1).optional(),
+  hook: z.enum(HOOKS).optional(),
+  cta: z.enum(CTAS).optional(),
   status: z.enum(["draft", "approved"]),
   approved_by: z.string().nullish(),
   sources: z.array(z.strictObject({ what: z.string(), url: z.url(), date: z.coerce.string().optional() })).optional(),
@@ -36,6 +37,11 @@ export const noteSchema = z.looseObject({
   stage: z.string().optional(),
   format: z.string().optional(),
   pillar: z.string().optional(),
-  ...tagFields,
+  topic: z.string().optional(),
+  dimension: z.string().optional(),
+  approved_at: z.coerce.string().optional(),
+  approved_by: z.string().nullish(),
+  hook: z.enum(HOOKS).optional(),
+  cta: z.enum(CTAS).optional(),
 });
 export type NoteHead = z.infer<typeof noteSchema>;

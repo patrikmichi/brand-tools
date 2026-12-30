@@ -25,6 +25,19 @@ Stages: `00-inbox`, `01-raw-ideas`, `02-developed-ideas`, `03-drafts`, `04-final
 
 A draft is finished when it lies in `04-final-content` or has `status: approved`. `hook` is one of `question`, `claim`, `number`, `story`, `how-to`, `other`; `cta` one of `none`, `comment`, `save`, `share`, `link`, `buy`.
 
+## Results
+
+`brand plan` reads `vault/06-content-plan/results-<last month>.yaml` (or `.json`), or the file of `--results`:
+
+```yaml
+month: 2027-01
+posts:
+  - { title: The lamp, pillar: Repair, format: carousel, topic: lamps, link: "https://example.org/p/1", metrics: { reach: 1200, saves: null } }
+watched: []
+```
+
+A value that was not reported is `null`.
+
 ## Posts
 
 A post is a list of slides; each names a `template` and brings its texts. Shared templates: `hook`, `point`, `compare`, `checklist`, `statement`, `news`, `offer`, `question`, `cta`, `card`, `overlap`, `pair`, `spread`, `quote`, `stat`. In a title `*words*` are the key words and `~words~` get a brushed line. `tone` is `dark`, `pale` or `accent`; `photo` is looked for beside the posts file, then in `design/`; `series` picks a color of `colors.series`.

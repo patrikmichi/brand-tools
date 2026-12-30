@@ -12,7 +12,11 @@ brand check            # in a brand repository
 | Command | Does |
 |---|---|
 | `brand check [folder]` | formats of all files, text rules, colors and contrast |
-| `brand render [posts.yaml] [--out folder]` | pictures of the posts in the size of their format |
+| `brand plan [--days 14] [--results file]` | what is due, coming events, results of last month |
+| `brand brief [--pillar x] [--format x] [--topic x]` | everything needed to write, with an empty draft |
+| `brand draft <draft.yaml \| note.md>` | a draft against the rules; a finished note as a draft |
+| `brand vault new \| move \| list` | notes: add, move between stages with links kept, what waits |
+| `brand render [posts.yaml \| draft.yaml] [--out folder]` | pictures in the size of their format; for a draft also caption and script |
 | `brand preview [--out page.html] [--root folder]` | one self-contained page with samples, type and colors |
 
 Chrome is found where each system installs it; `CHROME` names another one. Fonts that have no files in the brand come from Google Fonts or the `css` address of the kit and are kept in the cache folder of the system (`BRAND_CACHE`).
